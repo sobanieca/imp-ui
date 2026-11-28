@@ -70,6 +70,16 @@ pub fn review_file_name(iso: &str, attempt: usize) -> String {
     }
 }
 
+fn review_order(name: &str) -> (&str, usize) {
+    let stem = name.strip_suffix(".txt").unwrap_or(name);
+    if let Some((base, attempt)) = stem.rsplit_once("Z-")
+        && let Ok(attempt) = attempt.parse()
+    {
+        return (base, attempt);
+    }
+    (stem.strip_suffix('Z').unwrap_or(stem), 0)
+}
+
 pub fn is_local_address(address: &std::net::SocketAddr) -> bool {
     match address.ip() {
         std::net::IpAddr::V4(ip) => ip.is_loopback(),
@@ -356,7 +366,7 @@ fn review_file_names(directory: &Path) -> Result<Vec<String>> {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| name.ends_with(".txt"))
         .collect();
-    names.sort();
+    names.sort_by(|left, right| review_order(left).cmp(&review_order(right)));
     Ok(names)
 }
 
@@ -526,4 +536,32 @@ pub fn review_widget_script(mark: &str, theme_editor: bool) -> String {
             "previewFrameNamePrefix": crate::preview::PREVIEW_FRAME_NAME_PREFIX,
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reviews_from_the_same_millisecond_list_in_the_order_they_were_written() {
+        let now = "2026-11-28T15:22:47.105Z";
+        let mut names = vec![
+            review_file_name(now, 10),
+            review_file_name(now, 1),
+            review_file_name("2026-11-28T15:22:47.106Z", 0),
+            review_file_name(now, 0),
+            review_file_name(now, 2),
+        ];
+        names.sort_by(|left, right| review_order(left).cmp(&review_order(right)));
+        assert_eq!(
+            names,
+            [
+                "2026-11-28T15-22-47-105Z.txt",
+                "2026-11-28T15-22-47-105Z-1.txt",
+                "2026-11-28T15-22-47-105Z-2.txt",
+                "2026-11-28T15-22-47-105Z-10.txt",
+                "2026-11-28T15-22-47-106Z.txt",
+            ]
+        );
+    }
 }
