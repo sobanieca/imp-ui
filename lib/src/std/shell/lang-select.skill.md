@@ -17,13 +17,14 @@ The call shape is `langSelect(props?)`. It takes no content, and it renders one 
 trigger shows the current language, and whose menu lists the languages with a check mark on the
 current one.
 
-| Prop        | Values                               | Default                               | Notes                              |
-| ----------- | ------------------------------------ | ------------------------------------- | ---------------------------------- |
-| `languages` | array of codes or `{ value, label }` | the codes of `init({ translations })` | The offered languages, in order    |
-| `label`     | string, or a state - **live**        | "Language: {language}", through `t()` | The accessible name of the trigger |
-| `variant`   | as on `button`                       | `'default'`                           | The look of the trigger            |
-| `size`      | `'sm'`, `'md'`, `'lg'`               | `'sm'`                                | The size of the trigger            |
-| `events`    | event map                            | -                                     | Handlers, such as `select`         |
+| Prop        | Values                               | Default                               | Notes                                           |
+| ----------- | ------------------------------------ | ------------------------------------- | ----------------------------------------------- |
+| `languages` | array of codes or `{ value, label }` | the codes of `init({ translations })` | The offered languages, in order                 |
+| `label`     | string, or a state - **live**        | "Language: {language}", through `t()` | The accessible name of the trigger              |
+| `variant`   | as on `button`                       | `'default'`                           | The look of the trigger                         |
+| `size`      | `'sm'`, `'md'`, `'lg'`               | `'sm'`                                | The size of the trigger                         |
+| `compact`   | boolean                              | `false`                               | Icon only on the trigger; the name stays for AT |
+| `events`    | event map                            | -                                     | Handlers, such as `select`                      |
 
 A choice calls `lang.set`. imp loads the translations of the language before the switch, so the
 page never shows a half-translated state. With `init({ persist: true })`, imp stores the choice and
@@ -39,6 +40,8 @@ langSelect()
 
 Rules an agent gets wrong:
 
+- **Pass `compact` in the top bar** (`navbarExtras` of `shell`). The bar of a phone has no room
+  for the name of the language, so the trigger shows only its icon, and the name stays its accessible name.
 - **Do not keep the language in a state of your own.** The picker shows and sets the app-wide
   `lang` state. It takes no `value` and no `remember`.
 - **Do not put a picker on every page only to restore the language.** `init` starts in the stored

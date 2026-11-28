@@ -63,17 +63,17 @@ approves.**
   frame does not imitate a column that holds one row. The change of layout is the signal that the
   context changed.
 - **The chrome takes four DOM props, and each name says where it shows.** `logo` is the brand.
-  `tenant` is the tenant switcher beside it. `navbarExtras` show at the end of the top bar, also on
+  `tenantSelector` is the tenant switcher beside it. `navbarExtras` show at the end of the top bar, also on
   a phone. `sidebarExtras` show wherever the sidebar shows: under the rows of the column, and in the
   drawer on a phone. A prop named for a role, such as "actions" or "extras", made an author learn a
   placement table before using it. The frame keeps that table as data, one row per prop:
 
-  | Prop            | Desktop with the bar | Desktop, `navbar: false`     | Phone                   |
-  | --------------- | -------------------- | ---------------------------- | ----------------------- |
-  | `logo`          | start of the bar     | head of the column           | drawer head, or the bar |
-  | `tenant`        | beside the logo      | under the head of the column | drawer, under the logo  |
-  | `navbarExtras`  | end of the bar       | foot of the column           | end of the phone bar    |
-  | `sidebarExtras` | under the rows       | under the rows               | drawer                  |
+  | Prop             | Desktop with the bar | Desktop, `navbar: false`     | Phone                   |
+  | ---------------- | -------------------- | ---------------------------- | ----------------------- |
+  | `logo`           | start of the bar     | head of the column           | drawer head, or the bar |
+  | `tenantSelector` | beside the logo      | under the head of the column | drawer, under the logo  |
+  | `navbarExtras`   | end of the bar       | foot of the column           | end of the phone bar    |
+  | `sidebarExtras`  | under the rows       | under the rows               | drawer                  |
 
   On a top-level page of a phone, the logo stays in the bar in place of the title. With no bar on a
   desktop, the `navbarExtras` go to the foot of the column, so a control never disappears with the
@@ -84,14 +84,14 @@ approves.**
   thing that keeps the column on the screen in a section with no children. A column that shows
   app-wide content is not the false column above. The icon rail hides them, because arbitrary DOM
   has no form as an icon. `sidebar` takes `label` and `background`, and nothing else.
-- **A region takes DOM. A role that the frame must present again takes data.** `logo`, `tenant`
+- **A region takes DOM. A role that the frame must present again takes data.** `logo`, `tenantSelector`
   and both extras props are any DOM. The shell wraps it, sizes it, places it, moves it and scrolls it, and it does not
   look inside. The nav is **data**. The shell renders it more than once, and it cannot make a second
   presentation out of DOM that somebody handed it. The row of the bar is also a column of the
   drawer. The column of the sidebar is also a bottom bar with a capped length. **That is the line.
   To place or to move DOM is free. To make a second presentation of it is not.**
 - **The DOM of a region lands inside the shadow root of the shell, and page CSS does not reach it,
-  by design.** imp appends `logo`, `tenant`, both extras props, and the main content, into
+  by design.** imp appends `logo`, `tenantSelector`, both extras props, and the main content, into
   the tree of the frame. So a rule in the stylesheet of the app never styles them. Only an inherited
   property, and an `--imp-*` custom property, cross the boundary, see `shadow-dom-isolation.md`.
   That is the intended contract, and not a cost to hide. What goes into a region is an imp
@@ -279,7 +279,7 @@ approves.**
   software, and neither author decided to make them look alike.
 - **The nav is data, and that costs the arbitrary widget in a nav region.** A checkbox between the
   rows has no place in the frame. It belongs at the top of the main content, or in `sidebarExtras`
-  under the rows. The tenant switcher has its own `tenant` prop. That is the price of a bottom bar that the frame can count, cap
+  under the rows. The tenant switcher has its own `tenantSelector` prop. That is the price of a bottom bar that the frame can count, cap
   and overflow, and of a nav that the frame can present in three ways.
 - **imp builds the sidebar of every section at the mount, and not on demand.** A tree with many
   sections pays for all of them at the start. A nav tree is small. The alternative is to build on a

@@ -36,25 +36,25 @@ shell(
 The call shape is `shell(props?, ...mainContent)`. When a props object is present, it must be the
 **first** argument. **Everything after it is the main content**, because it is the content.
 
-| Prop            | Values                                       | Default  | Notes                                                              |
-| --------------- | -------------------------------------------- | -------- | ------------------------------------------------------------------ |
-| `map`           | the value of `appMap()`                      | none     | The only input of the nav; the router in the content fills it      |
-| `nav`           | `{ [handle]: { icon, tag, group, hidden } }` | none     | The settings of one node each - see below                          |
-| `navbar`        | omitted, `false`, or **data** - below        | shown    | `false` removes the bar                                            |
-| `sidebar`       | **data** - see below                         | none     | Names the column, and gives it a backdrop                          |
-| `logo`          | DOM                                          | none     | Brand block; heads the bar, the sidebar, or the drawer             |
-| `tenant`        | DOM                                          | none     | The `tenantSelect`: beside the logo, in the drawer on a phone      |
-| `navbarExtras`  | DOM, or an array of it                       | none     | End of the top bar on every width: the bell, `accountMenu`, Log in |
-| `sidebarExtras` | DOM, or an array of it                       | none     | Under the rows of the column, in the drawer on a phone             |
-| `footer`        | omitted, `false`, or **data** - below        | none     | The foot of every page: a note and a row of links and DOM          |
-| `signIn`        | a node handle of the map                     | none     | The sign-in node; it and its children show without the chrome      |
-| `breadcrumbs`   | `false`                                      | shown    | Turns the trail above the content off; needs a map                 |
-| `navOpen`       | boolean, or a state - **live**               | `false`  | Drawer state; the shell owns one if the prop is omitted            |
-| `gap`           | spacing step `0`-`6`                         | `0`      | Floats bar, column and bottom bar apart, rounded                   |
-| `maxWidth`      | CSS length, or `'none'`                      | `125rem` | Widest the column and the content get; centred beyond it           |
-| `background`    | DOM                                          | none     | Decorative layer under the whole frame; the animated backdrop      |
-| `effect`        | `'none'`, `'fade'`, `'slide'`, `'zoom'`      | `'none'` | Animates a change of screen in the content area; a view transition |
-| `events`        | `{ navToggle, select }`                      | -        | `navToggle` gives `{ open }`, `select` gives `{ id, item }`        |
+| Prop             | Values                                       | Default  | Notes                                                              |
+| ---------------- | -------------------------------------------- | -------- | ------------------------------------------------------------------ |
+| `map`            | the value of `appMap()`                      | none     | The only input of the nav; the router in the content fills it      |
+| `nav`            | `{ [handle]: { icon, tag, group, hidden } }` | none     | The settings of one node each - see below                          |
+| `navbar`         | omitted, `false`, or **data** - below        | shown    | `false` removes the bar                                            |
+| `sidebar`        | **data** - see below                         | none     | Names the column, and gives it a backdrop                          |
+| `logo`           | DOM                                          | none     | Brand block; heads the bar, the sidebar, or the drawer             |
+| `tenantSelector` | DOM, or `{ content, when }`                  | none     | The `tenantSelect`: beside the logo, in the drawer on a phone      |
+| `navbarExtras`   | DOM, an array of it, or `{ content, when }`  | none     | End of the top bar on every width: the bell, `accountMenu`, Log in |
+| `sidebarExtras`  | DOM, an array of it, or `{ content, when }`  | none     | Under the rows of the column, in the drawer on a phone             |
+| `footer`         | omitted, `false`, or **data** - below        | none     | The foot of every page: a note and a row of links and DOM          |
+| `signIn`         | a node handle of the map                     | none     | The sign-in node; it and its children show without the chrome      |
+| `breadcrumbs`    | `false`                                      | shown    | Turns the trail above the content off; needs a map                 |
+| `navOpen`        | boolean, or a state - **live**               | `false`  | Drawer state; the shell owns one if the prop is omitted            |
+| `gap`            | spacing step `0`-`6`                         | `0`      | Floats bar, column and bottom bar apart, rounded                   |
+| `maxWidth`       | CSS length, or `'none'`                      | `125rem` | Widest the column and the content get; centred beyond it           |
+| `background`     | DOM                                          | none     | Decorative layer under the whole frame; the animated backdrop      |
+| `effect`         | `'none'`, `'fade'`, `'slide'`, `'zoom'`      | `'none'` | Animates a change of screen in the content area; a view transition |
+| `events`         | `{ navToggle, select }`                      | -        | `navToggle` gives `{ open }`, `select` gives `{ id, item }`        |
 
 **One map drives three surfaces and the trail.** With `map`, the router derives the sections, the
 rows of the current section, the marked rows, the head of the sidebar and the crumbs. **The depth of
@@ -89,13 +89,13 @@ The `sidebar` keys are these:
 | `label`      | string, or a state | Names the sidebar's `<nav>`; defaults to "Section"      |
 | `background` | DOM                | Decorative layer under the column, and the phone drawer |
 
-The frame moves `tenant` and the two extras props by width and layout:
+The frame moves `tenantSelector` and the two extras props by width and layout:
 
-| Prop            | Desktop with the bar | Desktop, `navbar: false`     | Phone                         |
-| --------------- | -------------------- | ---------------------------- | ----------------------------- |
-| `navbarExtras`  | end of the bar       | foot of the column           | end of the phone bar          |
-| `sidebarExtras` | under the rows       | under the rows               | in the drawer                 |
-| `tenant`        | beside the logo      | under the head of the column | in the drawer, under the logo |
+| Prop             | Desktop with the bar | Desktop, `navbar: false`     | Phone                         |
+| ---------------- | -------------------- | ---------------------------- | ----------------------------- |
+| `navbarExtras`   | end of the bar       | foot of the column           | end of the phone bar          |
+| `sidebarExtras`  | under the rows       | under the rows               | in the drawer                 |
+| `tenantSelector` | beside the logo      | under the head of the column | in the drawer, under the logo |
 
 There is no `layout` enum. The map and `navbar` are the arrangement.
 
@@ -180,9 +180,13 @@ Rules an agent gets wrong:
   there. They are app-wide, not per section, and they stay whichever section is current. The icon
   rail hides them.
 - **A control that shows only to a guest, or only to a signed-in person,** is a component that
-  renders `null` for the other.
-- **A multi-tenant app puts `tenantSelect` in `tenant`, never in `logo`.** Write
-  `logo: appLogo({ label }), tenant: tenantSelect({ tenants, selected })`. The bar shows it beside
+  renders `null` for the other. In `tenantSelector` and `sidebarExtras`, also pass a `when` state. The
+  drawer must know if it has content, and the shell cannot see inside a component. Write
+  `tenantSelector: { content: teamPicker(), when: computed([session], (user) => !!user?.teams?.length) }`.
+  The block shows only while `when` is truthy. Without `when`, a component that renders `null`
+  keeps the hamburger on a phone, and the drawer opens with only the logo.
+- **A multi-tenant app puts `tenantSelect` in `tenantSelector`, never in `logo`.** Write
+  `logo: appLogo({ label }), tenantSelector: tenantSelect({ tenants, selected })`. The bar shows it beside
   the logo, and the sidebar under its head. On a phone it moves into the drawer, on a row of its own
   under the logo, so neither the logo nor the name of the tenant is squeezed. See imp skill
   std/tenantSelect.
@@ -194,7 +198,7 @@ Rules an agent gets wrong:
   the top edge of the content lines up with the divider under the head. A gapped frame without a
   trail drops the top padding of the main region instead, so the content lines up with the top edge
   of the column. On a phone, where the trail hides, it does the same.
-- **Page CSS does not reach a region.** imp puts `logo`, `tenant`, both extras props and the main
+- **Page CSS does not reach a region.** imp puts `logo`, `tenantSelector`, both extras props and the main
   content inside the shadow root of the shell. So a rule in the stylesheet of the app never styles
   them. Only an inherited property and an `--imp-*` custom property cross the boundary. This is
   deliberate. Pass imp components, such as `appLogo`, `themeSelect` and your own `component()`. They
@@ -249,13 +253,14 @@ Rules an agent gets wrong:
 - **The shell is the one component that changes structure by width.** Its query is `48rem`. Below it
   the top bar becomes a hamburger and a two-line title (the `logo` on a top-level page, where it
   stays while the drawer is open and the drawer head reads "Menu"), the sidebar becomes the bottom bar capped at
-  `--imp-shell-bottom-bar-items` rows with a **More** sheet, and the sections, `tenant` and
+  `--imp-shell-bottom-bar-items` rows with a **More** sheet, and the sections, `tenantSelector` and
   `sidebarExtras` move into the drawer, while `navbarExtras` stay in the bar. The top bar slides away while the content scrolls down, and back on a scroll up,
   at the top of the content, or when a control in it takes focus. Do not write a scroll listener
   for it. The trail strip hides, and the title carries the crumbs. The
   hamburger and the drawer are named "Menu" (`imp.shell.menu`). When the bottom bar holds every
-  section, the drawer has no `<nav>`. A drawer with no sections, no `tenant` and no `sidebarExtras`
-  holds only the logo, so the phone bar shows no hamburger. The drawer is as tall as its content, up to the full height,
+  section, the drawer has no `<nav>`. A drawer with no sections, no `tenantSelector` and no `sidebarExtras`
+  holds only the logo, so the phone bar shows no hamburger. A block whose `when` state is falsy counts
+  as no content. The drawer is as tall as its content, up to the full height,
   and its nav scrolls when it does not fit.
 - **The desktop sidebar collapses to an icon rail** from a toggle in its head. That head names the
   context, which is the param crumb when there is one. imp shows the toggle only when every row has

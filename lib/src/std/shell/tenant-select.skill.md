@@ -63,7 +63,7 @@ Rules an agent gets wrong:
   `--imp-tenant-select-name-max-inline-size`, `12rem` by default) and keeps the tag in view.
 - **The menu is a `menuButton`**, see imp skill std/menuButton. Every tenant is a `menuitemradio`
   with `aria-checked`. The keys, the placement and the dismissal are the ones of every menu.
-- **Inside `shell`, put it in the `tenant` prop**, never in `logo`. The bar shows it beside the
+- **Inside `shell`, put it in the `tenantSelector` prop**, never in `logo`. The bar shows it beside the
   logo. On a phone the frame moves it into the drawer, on a row of its own under the logo. In the
   icon rail it is hidden with the logo.
 - **Do not confuse it with `themeSelect` and `langSelect`.** Those set an app-wide state of imp,
@@ -86,7 +86,7 @@ export const frame = component('myapp-frame', {
     return shell(
       {
         logo: appLogo({ label: 'Acme' }),
-        tenant: tenantSelect({
+        tenantSelector: tenantSelect({
           tenants: memberships,
           selected: currentTenant,
           events: {
@@ -101,6 +101,6 @@ export const frame = component('myapp-frame', {
 })
 ```
 
-Related: imp skill std/shell - the frame and its `tenant` prop; imp skill routing - the tenant in
+Related: imp skill std/shell - the frame and its `tenantSelector` prop; imp skill routing - the tenant in
 the URL; imp skill std/menuButton - the control it renders; imp skill std/userCard - the person
 beside it; imp skill i18n - the words of the trigger and the create menu.

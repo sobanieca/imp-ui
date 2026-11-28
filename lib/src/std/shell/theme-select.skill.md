@@ -11,12 +11,13 @@ The call shape is `themeSelect(props?)`. It takes no content, and it renders one
 trigger shows the current theme, and whose menu lists the choices with a check mark on the current
 one.
 
-| Prop      | Values                        | Default                         | Notes                              |
-| --------- | ----------------------------- | ------------------------------- | ---------------------------------- |
-| `label`   | string, or a state - **live** | "Theme: {theme}", through `t()` | The accessible name of the trigger |
-| `variant` | as on `button`                | `'default'`                     | The look of the trigger            |
-| `size`    | `'sm'`, `'md'`, `'lg'`        | `'sm'`                          | The size of the trigger            |
-| `events`  | event map                     | -                               | Handlers, such as `select`         |
+| Prop      | Values                        | Default                         | Notes                                           |
+| --------- | ----------------------------- | ------------------------------- | ----------------------------------------------- |
+| `label`   | string, or a state - **live** | "Theme: {theme}", through `t()` | The accessible name of the trigger              |
+| `variant` | as on `button`                | `'default'`                     | The look of the trigger                         |
+| `size`    | `'sm'`, `'md'`, `'lg'`        | `'sm'`                          | The size of the trigger                         |
+| `compact` | boolean                       | `false`                         | Icon only on the trigger; the name stays for AT |
+| `events`  | event map                     | -                               | Handlers, such as `select`                      |
 
 The choices are the `themes` of `init`, in their order. Without them, the choices are System,
 Light and Dark. A choice calls `theme.set`. imp applies the theme, follows the device for
@@ -36,6 +37,8 @@ a sun for a light theme, a moon for a dark theme, and a palette for a theme with
 
 Rules an agent gets wrong:
 
+- **Pass `compact` in the top bar** (`navbarExtras` of `shell`). The bar of a phone has no room
+  for the name of the theme, so the trigger shows only its icon, and the name stays its accessible name.
 - **List the choices in `init({ themes })`, not on the picker.** `themeSelect` takes no `themes`,
   no `value` and no `remember`.
 - **Every picker shows the same state.** Two pickers, such as one in the bar and one on the settings

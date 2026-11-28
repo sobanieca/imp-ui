@@ -20,7 +20,7 @@ same component as the one in the bar.
 frame of an app: `appLogo`, `breadcrumbs`, `userCard`, `tenantSelect`, `themeSelect`, `langSelect` and
 `notifications`.
 
-- **`shell` gains no prop for a piece.** Each piece is DOM that the app passes into a region: `logo`, `tenant`,
+- **`shell` gains no prop for a piece.** Each piece is DOM that the app passes into a region: `logo`, `tenantSelector`,
   `navbarExtras` or `sidebarExtras`. So the
   frame does not change, and you can replace any piece with your own, and you ask the frame for no
   permission. The name of the group says where these pieces are usually used, not where you can use

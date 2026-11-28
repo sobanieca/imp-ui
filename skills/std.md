@@ -252,7 +252,7 @@ the library accepts any DOM.
 
 **Build the frame of an app with `shell`. Do not assemble a header and sidebar grid by hand.** The
 application map, see [routing](routing.md), drives the bar, the column, the bottom bar of a phone
-and the trail. `logo`, `tenant`, `navbarExtras` and `sidebarExtras` are DOM. The main content is the children, and the router sits in
+and the trail. `logo` is DOM. `tenantSelector`, `navbarExtras` and `sidebarExtras` are DOM, or `{ content, when }`, which shows the content only while the state `when` is truthy. The main content is the children, and the router sits in
 it.
 
 ```js
@@ -281,24 +281,24 @@ shell(
 )
 ```
 
-| Prop            | Values                                               | Default  | Notes                                                  |
-| --------------- | ---------------------------------------------------- | -------- | ------------------------------------------------------ |
-| `map`           | the value of `appMap()`                              | -        | The only input of the nav                              |
-| `nav`           | `{ [handle]: { icon, tag, group, hidden } }`         | -        | The settings of one node each                          |
-| `navbar`        | omitted, `false`, or `{ label, hidden, background }` | shown    | `false` removes the bar                                |
-| `sidebar`       | `{ label, background }`                              | -        | Names the column                                       |
-| `logo`          | DOM                                                  | -        | Heads the bar, the column, or the drawer               |
-| `tenant`        | DOM                                                  | -        | The `tenantSelect`, beside the logo                    |
-| `navbarExtras`  | DOM, or an array of it                               | -        | End of the top bar, also on a phone                    |
-| `sidebarExtras` | DOM, or an array of it                               | -        | Under the rows of the column, in the drawer on a phone |
-| `signIn`        | a node handle of the map                             | -        | The sign-in node; it shows without the chrome          |
-| `breadcrumbs`   | `false`                                              | shown    | Drops the trail; it hides on a one-crumb page anyway   |
-| `navOpen`       | boolean, or a state - **live**                       | `false`  | Drawer state; shell-owned when omitted                 |
-| `gap`           | spacing step `0`-`6`                                 | `0`      | Floats the chrome apart as rounded, bordered panels    |
-| `maxWidth`      | CSS length, or `'none'`                              | `125rem` | Caps column and content, centred on a wider screen     |
-| `background`    | DOM                                                  | -        | Decorative layer under everything, e.g. an animation   |
-| `effect`        | `'none'`, `'fade'`, `'slide'`, `'zoom'`              | `'none'` | Animates a change of screen in the content area        |
-| `events`        | `{ navToggle, select }`                              | -        | `{ open }` on every drawer change; `{ id, item }`      |
+| Prop             | Values                                               | Default  | Notes                                                  |
+| ---------------- | ---------------------------------------------------- | -------- | ------------------------------------------------------ |
+| `map`            | the value of `appMap()`                              | -        | The only input of the nav                              |
+| `nav`            | `{ [handle]: { icon, tag, group, hidden } }`         | -        | The settings of one node each                          |
+| `navbar`         | omitted, `false`, or `{ label, hidden, background }` | shown    | `false` removes the bar                                |
+| `sidebar`        | `{ label, background }`                              | -        | Names the column                                       |
+| `logo`           | DOM                                                  | -        | Heads the bar, the column, or the drawer               |
+| `tenantSelector` | DOM, or `{ content, when }`                          | -        | The `tenantSelect`, beside the logo                    |
+| `navbarExtras`   | DOM, an array of it, or `{ content, when }`          | -        | End of the top bar, also on a phone                    |
+| `sidebarExtras`  | DOM, an array of it, or `{ content, when }`          | -        | Under the rows of the column, in the drawer on a phone |
+| `signIn`         | a node handle of the map                             | -        | The sign-in node; it shows without the chrome          |
+| `breadcrumbs`    | `false`                                              | shown    | Drops the trail; it hides on a one-crumb page anyway   |
+| `navOpen`        | boolean, or a state - **live**                       | `false`  | Drawer state; shell-owned when omitted                 |
+| `gap`            | spacing step `0`-`6`                                 | `0`      | Floats the chrome apart as rounded, bordered panels    |
+| `maxWidth`       | CSS length, or `'none'`                              | `125rem` | Caps column and content, centred on a wider screen     |
+| `background`     | DOM                                                  | -        | Decorative layer under everything, e.g. an animation   |
+| `effect`         | `'none'`, `'fade'`, `'slide'`, `'zoom'`              | `'none'` | Animates a change of screen in the content area        |
+| `events`         | `{ navToggle, select }`                              | -        | `{ open }` on every drawer change; `{ id, item }`      |
 
 **The depth of a node decides its surface.** The top-level nodes are the sections of the bar. A
 root that a screen binds is the first section, and `nav: { [app]: { hidden: true } }` removes it.
@@ -357,7 +357,7 @@ Rules an agent gets wrong:
   of the column on a desktop.
 - **`sidebarExtras` show wherever the sidebar shows**: under the rows on a desktop, in the drawer
   on a phone. A support card, an upgrade card or an external link goes there.
-- **Page CSS does not reach a region.** `logo`, `tenant`, both extras props and the main content sit in the shadow root
+- **Page CSS does not reach a region.** `logo`, `tenantSelector`, both extras props and the main content sit in the shadow root
   of the shell. This is deliberate. Pass imp components, which carry their own styles. Style raw DOM
   there inline, or do not style it.
 - **A section with no children renders no sidebar**, and the content goes full width. Do not build
@@ -382,7 +382,7 @@ Rules an agent gets wrong:
 - **Below `48rem` the frame changes.** The top bar becomes a hamburger and a two-line title, which
   is the last two crumbs. The sidebar becomes the bottom bar, capped at
   `--imp-shell-bottom-bar-items`, with a **More** bottom sheet and flattened groups. The sections,
-  `tenant` and `sidebarExtras` move into the drawer, and `navbarExtras` stay in the bar. The trail strip hides. When the current
+  `tenantSelector` and `sidebarExtras` move into the drawer, and `navbarExtras` stay in the bar. The trail strip hides. When the current
   section has no sidebar, the bottom bar carries the **sections**, and the drawer holds the chrome
   only.
 - **There is no aside region.** Every region of the frame has a phone form, and a side column has
@@ -391,7 +391,7 @@ Rules an agent gets wrong:
   media query.
 - **The desktop column collapses to an icon rail** from a toggle in its head. That head names the
   context, which is the param crumb when there is one. imp offers the toggle only when every row has
-  an `icon`. The rail hides the logo, `tenant` and both extras
+  an `icon`. The rail hides the logo, `tenantSelector` and both extras
   props. A rail row shows its label as a tooltip on hover, on focus and on a touch hold.
 - **`navOpen` must be writable if you pass it.** Never pass a `computed`. The shell writes back when
   the drawer closes itself.
@@ -1223,7 +1223,7 @@ and update the `items` state. The full manual is `imp skill std/calendar`.
 
 ## Shell parts - from `imp/std/shell`
 
-These are ready-made contents for the regions of `shell`. Each one is optional. `logo`, `tenant`
+These are ready-made contents for the regions of `shell`. Each one is optional. `logo`, `tenantSelector`
 and both extras props take DOM, so you can replace a piece that does not fit with your own.
 
 ```js
@@ -1283,7 +1283,7 @@ Rules an agent gets wrong:
   [theming](theming.md) and [i18n](i18n.md).
 - **`tenantSelect` remembers nothing and navigates nowhere.** It marks `selected`, reports a
   cancelable `select` with `{ id, tenant }`, and writes the `id` into a writable `selected` state.
-  The app navigates to the tenant, see `imp skill routing`. Put it in the `tenant` prop of `shell`,
+  The app navigates to the tenant, see `imp skill routing`. Put it in the `tenantSelector` prop of `shell`,
   never in `logo`: the frame shows it beside the logo, and under the logo in the drawer on a phone.
   Its words say "Workspace" by default.
 - **`appLogo` with `image` is the whole logo as one picture.** No words render, and `label` is the

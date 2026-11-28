@@ -202,7 +202,7 @@ handle per node.**
 - A map runs only as far as its screens. To click through a new map, an app binds a small screen to
   each node. The warning at mount names the nodes that still need one.
 - The map cannot express a nav row that exists only at runtime. A list of runtime destinations is a
-  screen of the app, such as a list of projects, or a `tenantSelect` in the `tenant` prop of the shell. A nav row for an
+  screen of the app, such as a list of projects, or a `tenantSelect` in the `tenantSelector` prop of the shell. A nav row for an
   external link is not a node either. It is DOM in `sidebarExtras` or in `navbarExtras`.
 - A screen that writes its label after `setup` resolves shows the raw value for a moment. The rule
   to write it before `setup` resolves is a convention that the router cannot check.

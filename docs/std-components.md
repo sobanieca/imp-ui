@@ -344,7 +344,7 @@ focused control.
 
 **A multi-tenant app gets a switcher.** A tenant is the unit that your app keeps apart, such as an
 organization, a workspace or a team. `tenantSelect` lists the tenants that a person belongs to,
-shows the current one on its trigger, and reports a choice. Give it to the `tenant` prop of the
+shows the current one on its trigger, and reports a choice. Give it to the `tenantSelector` prop of the
 shell. The bar shows it beside the logo. A phone shows it in the drawer, on a row of its own under
 the logo, so neither is squeezed. A `tag` on a tenant, such as `{ text: 'Admin', color: 'violet' }`,
 shows the role of the person beside the name. What a switch means is yours: a navigation to the URL
@@ -352,6 +352,18 @@ of the tenant, or a new token. Pass `onCreateClick`, and the menu opens with "Cr
 above the tenants. It runs only after a held press, so nobody who only switches creates one by a
 slip. The words say "Workspace" by default. An app that calls its tenants something else changes
 them in its translations.
+
+**Content that comes and goes takes a `when` state.** A guest has no tenants, so a guest must not
+see the switcher. Give `tenantSelector` the switcher as `content`, and a state as `when`:
+
+```js
+const hasTeams = computed([session], (user) => !!user?.teams?.length)
+shell({ tenantSelector: { content: teamPicker(), when: hasTeams } })
+```
+
+The switcher shows only while `when` is true. The shell then knows when the drawer is empty, and a
+phone shows no menu button for an empty drawer. A component that renders nothing does not tell the
+shell this. The `sidebarExtras` and the `navbarExtras` take `{ content, when }` in the same way.
 
 **The application map drives the whole nav.** You describe the app once, as a map. See
 **[The application map](routing.md#the-application-map)**. The top-level nodes are the sections in the bar. When a screen binds
@@ -378,7 +390,8 @@ the tenant switcher and the `sidebarExtras` move into the drawer of the hamburge
 `navbarExtras` stay in the top bar. imp drops nothing. A screen reader names the
 hamburger and its drawer "Menu". When the bottom bar holds every section, the drawer has no
 navigation region, so the reader does not find an empty one. When the drawer then has no tenant
-switcher and no `sidebarExtras`, it holds only the logo, so the bar shows no hamburger. The drawer is as tall as its content,
+switcher and no `sidebarExtras`, it holds only the logo, so the bar shows no hamburger. A block
+whose `when` state is false counts as no content. The drawer is as tall as its content,
 up to the height of the screen, so a drawer with only a few rows leaves no empty panel. On a desktop
 the column collapses to an icon rail when every row has an icon.
 
