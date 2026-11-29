@@ -4,10 +4,12 @@
 imp test <file>            run one test file
 imp test --unit            run every *.test.js file, each in a page of its own, in parallel
 imp test --e2e             run every *.spec.js file, each in its own process, in parallel
+imp test --clips           run every *.clip.js file, which records a video of your app
 imp test --unit --jobs 4   cap how many files run at once (default: your CPU count)
 imp test --e2e --filter x  run only tests whose name contains <text>
 imp test --unit --list     print the selected files as JSON (for a CI matrix)
-imp test --e2e --video vid record each e2e spec as an animated GIF into ./vid
+imp test --e2e --video vid record each e2e spec as a GIF or an MP4 into ./vid
+imp test --e2e --env app   serve the app with the "app" environment of imp.json
 imp test --e2e --screenshots shots  save a screenshot of each failed e2e test into ./shots
 imp test --e2e --mock      answer the specs' requests from your *.mock.js files
 ```
@@ -21,6 +23,10 @@ and one import:
 - **An end-to-end test** lives in a file that ends in **`.spec.js`**. It runs against your real app,
   in a real headless Chrome. `imp test` serves your app exactly as `imp start` does, opens a browser
   page on it, and hands that page to your spec.
+
+A file that ends in **`.clip.js`** is not a test. It records a video of your app, such as the
+gameplay clip of a landing page. It runs like a spec, but only when you ask for it. See _Clips -
+`*.clip.js`_ below.
 
 There is nothing to install and nothing to configure. The runner and the assertion library are part
 of the `imp` binary. The only external piece is the browser, and imp finds it or fetches it for you.
@@ -60,8 +66,12 @@ The flags are these:
   `--unit` or `--e2e` to feed a CI matrix. See _One job per spec in CI_.
 - `--screenshots <dir>` saves a screenshot per failed e2e test into `<dir>`. Without the flag, a
   failure saves it under `.imp/screenshots/`.
-- `--video <dir>` records the browser session of each e2e spec as an animated GIF, into `<dir>`. See
-  _How to record a spec as a GIF_.
+- `--clips` runs every `.clip.js` file, each one in isolation. `--unit`, `--e2e` and a bare
+  `imp test` never run a clip file. Name a clip file to run only that one.
+- `--video <dir>` records the browser session of each e2e spec as a GIF or an MP4, into `<dir>`. See
+  _How to record a spec as a video_.
+- `--env <name>` serves the app of a spec or a clip with that environment of `imp.json`, the same as
+  `imp start --env <name>`.
 - `--mock` and `--no-mock` decide where an e2e spec gets its answers. `--mock` serves the
   [mock responses](cli.md#mock-responses---mockjs) of your project. `--no-mock` forces the real API.
   With neither flag, a spec follows the default in your `imp.json`.
@@ -594,10 +604,10 @@ page load also gets its mock answer. There is no stub, and there is no configura
 `--no-mock` forces a run against the real API. With neither flag, the suite follows the default in
 your `imp.json`.
 
-### How to record a spec as a GIF
+### How to record a spec as a video
 
-imp can record the whole browser session of an e2e spec as an animated **GIF**. That is a short clip
-of your app while imp drives it. Turn it on with `--video <dir>`:
+imp can record the whole browser session of an e2e spec as an animated **GIF** or as an **MP4**
+video. That is a short clip of your app while imp drives it. Turn it on with `--video <dir>`:
 
 ```bash
 imp test --e2e --video videos     # one GIF per spec, written into ./videos
@@ -609,7 +619,7 @@ captures the session from the moment when the page loads, to the last test in th
 nothing to the spec. imp records the session automatically when the flag, or the configuration, is
 on. imp always writes what it captured, also when a test throws part way through.
 
-**Why a GIF?** A GIF embeds inline in the markdown of a GitHub pull request. A reviewer sees the
+**Why a GIF by default?** A GIF embeds inline in the markdown of a GitHub pull request. A reviewer sees the
 clip play there, and downloads nothing. Record the new behaviour of a frontend change, and drag the
 GIF into the pull request comment box, or commit it and link to it. A reviewer can then check that
 the feature works, and that it looks right, without running the branch.
@@ -625,7 +635,8 @@ rate by default. Tune any of that under `test.video` in `imp.json`:
       "fps": 10,
       "maxDuration": 30,
       "width": 800,
-      "quality": 80
+      "quality": 80,
+      "format": "gif"
     }
   }
 }
@@ -639,6 +650,10 @@ rate by default. Tune any of that under `test.video` in `imp.json`:
 - **`width`** downscales the recording to this width, in pixels. The height follows the aspect
   ratio.
 - **`quality`** is the capture quality, from 1 to 100. A lower value gives a smaller file.
+- **`format`** is `"gif"`, the default, or `"mp4"`. An MP4 file is an H.264 video, and it is many
+  times smaller than a GIF of the same session. GitHub plays an MP4 that you drag into a comment
+  box, but not an MP4 that markdown links to. imp encodes the video with the browser under test, so
+  you install nothing for it. The file is `<spec>.mp4`.
 
 A recording adds a little capture time and encoding time per spec. So it stays off until you ask for
 it. A plain `imp test --e2e` records nothing.
@@ -683,6 +698,97 @@ Give it a browser in one of two ways:
 
 A unit test uses the same browser and needs no network. The dependencies of your app are in the
 repository, so `imp test` never talks to a package registry.
+
+## Clips - `*.clip.js`
+
+A clip file records a planned scene of your app as a video. Use it for a clip that people see, such
+as the gameplay clip of a landing page or a short demo in a README. The recording of a spec, with
+`--video`, shows a test as it ran. A clip shows a scene that you plan frame by frame.
+
+A clip file looks like a spec. It imports `test` and `expect` from `imp/test`, and each test gets
+`{ page, browser, baseUrl, record }`. imp serves your app and opens a page on it, as for a spec.
+Only `imp test --clips`, or the name of the file, runs a clip. `imp test --e2e` never runs one, so a
+test run never writes your videos again.
+
+```js
+import { test } from 'imp/test'
+
+test('the landing page clip', async ({ page, record }) => {
+  const clip = await record({
+    fps: 30,
+    viewport: { width: 360, height: 640, deviceScaleFactor: 1.6, isMobile: true, hasTouch: true },
+    clip: { x: 0, y: 0, width: 360, height: 480 },
+    maxBytes: 195_000,
+  })
+  await page.click('#start')
+  await clip.until(() => game.time > 7)
+  await clip.play(2.5)
+  await clip.save('public/gameplay.mp4')
+  await clip.still('public/gameplay.jpg', 0.6)
+})
+```
+
+```
+imp test --clips --env app
+```
+
+### How time moves in a clip
+
+`record()` loads the page again, and gives it a clock of its own before the first script of your
+app runs. From then on, time in the page moves only when the clip takes a frame. Each frame moves
+the clock by exactly `1 / fps` of a second. Then imp takes a screenshot. A slow screenshot does not
+make the clip jerky, and a scene that your code plans the same way gives the same frames each time.
+
+The clock of the page controls these:
+
+- `setTimeout`, `setInterval` and `requestAnimationFrame`.
+- `performance.now()`, `Date.now()` and `new Date()`.
+- CSS transitions, CSS animations, and animations that your code starts with `element.animate()`.
+
+A click, a key press or a `page.evaluate()` acts at once, at the current time of the clock. A wait
+that needs time to pass, such as `page.waitForFunction()` with a condition on the clock, does not
+end, because the clock stands still between frames. Use `clip.until()` for that wait.
+
+At the end of the test, imp gives the page its real clock again. Timers that are still due run on
+real time.
+
+### The options of `record`
+
+| Option     | Default          | What it does                                                         |
+| ---------- | ---------------- | -------------------------------------------------------------------- |
+| `fps`      | `30`             | the frames per second of the clip, and the step of the clock         |
+| `viewport` | the current page | the size of the page, as for `page.setViewport()`                    |
+| `clip`     | the whole page   | the part of the page to record: `{ x, y, width, height }`, in CSS px |
+| `bitrate`  | from the size    | the target bitrate of an MP4 file, in bits per second                |
+| `maxBytes` | no limit         | the largest MP4 or GIF file that `save()` can write                  |
+
+A `viewport` stays on the page for the rest of the file. The size of the video in pixels is the
+size of `clip` times the `deviceScaleFactor` of the viewport.
+An MP4 file needs an even width and height, so imp drops a last odd row or column of pixels.
+
+### The methods of a clip
+
+| Method                      | What it does                                                         |
+| --------------------------- | -------------------------------------------------------------------- |
+| `await clip.play(seconds)`  | records frames for that many seconds                                 |
+| `await clip.until(fn)`      | records frames until `fn()`, run in the page, returns a truthy value |
+| `await clip.skip(seconds)`  | moves the clock that many seconds, and records nothing               |
+| `await clip.save(path)`     | writes the frames as `.mp4` or `.gif`, and returns the size          |
+| `await clip.still(path, s)` | writes the frame at `s` seconds as `.png`, `.jpg` or `.jpeg`         |
+| `clip.frames`               | the number of frames recorded                                        |
+| `clip.seconds`              | the length of the clip, in seconds                                   |
+
+`clip.until(fn, { limit })` fails after `limit` seconds of clip time. The default is 30 seconds. A
+path counts from the root of your project, as for `page.screenshot({ path })`. `save()` returns
+`{ path, bytes, frames, seconds }`.
+
+`maxBytes` keeps a file under a size budget. For an MP4 file, imp encodes the frames again at a
+lower bitrate until the file fits. A GIF has no bitrate, so `save()` fails when a GIF is too large.
+Record fewer seconds, or a smaller `clip`.
+
+An MP4 file is an H.264 video, which every current browser plays. Use it on a web page in a muted
+`<video autoplay loop playsinline>` element. The browser under test encodes the video, so you
+install nothing for it.
 
 ## How to run tests in parallel
 
@@ -810,6 +916,6 @@ Everything is optional, under `test` in `imp.json`:
 - **`browser`** is the path to the browser executable for an e2e test. The default is the resolution
   described above.
 - **`exclude`** lists the paths that imp skips during the test discovery.
-- **`video`** records an e2e spec as a GIF. Set `enable` to record without the `--video` flag. Tune
-  `fps`, `maxDuration`, `width` and `quality`. See
-  [How to record a spec as a GIF](#how-to-record-a-spec-as-a-gif).
+- **`video`** records an e2e spec as a GIF or an MP4. Set `enable` to record without the `--video`
+  flag. Tune `fps`, `maxDuration`, `width`, `quality` and `format`. See
+  [How to record a spec as a video](#how-to-record-a-spec-as-a-video).

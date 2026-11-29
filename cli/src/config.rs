@@ -421,6 +421,12 @@ fn validate(config: &Config, name: &str) -> Result<()> {
         if video.get("enable").is_some_and(|value| !value.is_boolean()) {
             bail!("invalid {name} - 'test.video.enable' must be true or false");
         }
+        if video
+            .get("format")
+            .is_some_and(|value| value.as_str() != Some("gif") && value.as_str() != Some("mp4"))
+        {
+            bail!("invalid {name} - 'test.video.format' must be \"gif\" or \"mp4\"");
+        }
         for key in ["fps", "maxDuration", "width", "quality"] {
             if video
                 .get(key)

@@ -79,10 +79,11 @@ imp uninstall <package>               remove a vendored dependency
 imp audit [--sbom] [--output <file>]  check the vendored packages for known vulnerabilities
                                       (--sbom: write a CycloneDX bill of materials)
 imp test  <file>                      run one test file in headless Chrome: *.test.js
-                                      unit in a blank page, *.spec.js e2e against the app
-imp test  --unit | --e2e              run every file of that level in parallel, each in
+                                      unit in a blank page, *.spec.js e2e against the app,
+                                      *.clip.js records a clip of the app
+imp test  --unit | --e2e | --clips    run every file of that level in parallel, each in
                                       isolation (--jobs <n> caps concurrency |
-                                      --screenshots <dir> | --video <dir>)
+                                      --screenshots <dir> | --video <dir> | --env <name>)
 imp resize <image> [-w <px>] [-h <px>]   shrink an oversized PNG/JPEG asset in place,
            [--output <path>]          keeping aspect ratio unless --stretch is given
            [--stretch]                (neither -w nor -h: report current dimensions
@@ -1281,8 +1282,9 @@ settings. To stop the warning for a dependency that you know is large and want a
 ## `imp test`
 
 ```
-imp test <file> [--filter <text>]
-imp test --unit | --e2e [--jobs <n>] [--filter <text>] [--list] [--video <dir>]
+imp test <file> [--filter <text>] [--env <name>]
+imp test --unit | --e2e | --clips [--jobs <n>] [--filter <text>] [--list] [--video <dir>]
+         [--env <name>]
 ```
 
 `imp test` runs the tests of the project on two levels, through one command. A file that ends in
@@ -1300,7 +1302,8 @@ timers, the storage or the server.
 
 `imp test <file>` runs exactly that one file, and exits with its result. To run a whole level, name
 it. `imp test --unit` covers every `*.test.js` file, and `imp test --e2e` covers every `*.spec.js`
-file. Each command discovers its files, and runs them in parallel. `--jobs <n>` caps the number, and
+file. `imp test --clips` covers every `*.clip.js` file. A clip file records a video of your app, so
+no other level runs it. Each command discovers its files, and runs them in parallel. `--jobs <n>` caps the number, and
 the default is your CPU count. imp summarizes a passing file in one line. A failing file prints its full
 output. The run exits `1` when a file failed. A bare `imp test` with more than one candidate file
 does not guess. It asks you to select `--unit`, `--e2e` or a single file. It runs nothing, and exits
@@ -1308,15 +1311,22 @@ with a non-zero code, so a stray `imp test` fails CI instead of passing green. T
 across **machines**, in a CI matrix that imp cannot schedule, run `imp test --list`. It prints the
 selected files as JSON, and the matrix hands out one file per job.
 
+`--env <name>` serves the app of an e2e spec or a clip with that environment of `imp.json`, the
+same as `imp start --env <name>`. Without it, imp uses the default environment.
+
 Add `--video <dir>` to an e2e run, and imp records the browser session of each spec as an animated
 GIF. It writes one file per spec into `<dir>`. A GIF plays inline in a GitHub pull request. This is
 how an agent, or a person, attaches a clip of a new feature at work, so a human reviewer can check
 its behaviour and its look and feel. Recording is off by default. A `test.video` block in `imp.json`
 tunes the frame rate, the duration, the width and the quality. It can also turn recording on without
-the flag.
+the flag, and its `format` key writes an MP4 file instead of a GIF.
+
+A `*.clip.js` file records a planned scene of your app as an MP4 or a GIF, for example the gameplay
+clip of a landing page. Time in the page moves only from frame to frame, so the clip is smooth, and
+the same scene gives the same frames.
 
 **[Testing](testing.md)** gives the full runner API, the assertion reference, the browser
-resolution, the recording, and the pattern for parallel runs in CI.
+resolution, the recording, the clips, and the pattern for parallel runs in CI.
 
 ## `imp preview`
 

@@ -5,7 +5,9 @@ use crate::config::{Config, get_path, get_str, get_strings, load_imp_config};
 use crate::http_server::{Request, Response, Server};
 use crate::js_scan::{extract_calls, parse_string_literal, split_first_argument};
 use crate::paths::{absolute, file_name, relative_posix, resolve};
-use crate::project_files::{is_spec_file, is_test_file, is_unit_file};
+use crate::project_files::{
+    is_browser_file, is_clip_file, is_spec_file, is_test_file, is_unit_file,
+};
 use crate::walk::{Collect, collect_files};
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
@@ -27,11 +29,13 @@ pub struct TestOptions {
     pub list: bool,
     pub unit: bool,
     pub e2e: bool,
+    pub clips: bool,
     pub jobs: Option<usize>,
     pub filter: Option<String>,
     pub screenshot_dir: Option<String>,
     pub video_dir: Option<String>,
     pub mocks: Option<bool>,
+    pub env: Option<String>,
 }
 
 const UNIT_TIMEOUT: u64 = 5_000;
@@ -189,7 +193,61 @@ fn video_options(config: &Config) -> Value {
             .and_then(Value::as_f64)
             .unwrap_or(fallback)
     };
-    json!({ "fps": video("fps", 10.0), "maxDuration": video("maxDuration", 30.0), "width": video("width", 800.0), "quality": video("quality", 80.0) })
+    let format = get_str(config, &["test", "video", "format"]).unwrap_or("gif");
+    json!({ "format": format, "fps": video("fps", 10.0), "maxDuration": video("maxDuration", 30.0), "width": video("width", 800.0), "quality": video("quality", 80.0) })
+}
+
+fn write_file(target: &Path, bytes: &[u8]) -> Result<()> {
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(target, bytes)?;
+    Ok(())
+}
+
+fn save_mp4(root: &Path, body: &Value) -> Result<usize> {
+    let target = resolve(root, body.get("path").and_then(Value::as_str).unwrap_or(""));
+    let bytes = crate::video_mp4::mux_mp4(&crate::video_mp4::VideoTrack::from_json(body)?)?;
+    write_file(&target, &bytes)?;
+    Ok(bytes.len())
+}
+
+fn save_gif(root: &Path, body: &Value) -> Result<usize> {
+    let target = resolve(root, body.get("path").and_then(Value::as_str).unwrap_or(""));
+    let frames = body
+        .get("frames")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let fps = body.get("fps").and_then(Value::as_f64).unwrap_or(30.0);
+    let options = json!({ "fps": fps, "maxDuration": f64::from(u32::MAX) });
+    let bytes = crate::test_video::encode_gif(&frames, &options)?
+        .ok_or_else(|| anyhow!("the clip has no frames"))?;
+    write_file(&target, &bytes)?;
+    Ok(bytes.len())
+}
+
+fn saved_size(result: Result<usize>) -> Response {
+    match result {
+        Ok(bytes) => Response::json(200, &json!({ "bytes": bytes })),
+        Err(error) => Response::json(500, &json!({ "error": format!("{error:#}") })),
+    }
+}
+
+fn spec_video(frames_or_track: &Value, video: &Value) -> Result<Option<(Vec<u8>, &'static str)>> {
+    if video.get("format").and_then(Value::as_str) == Some("mp4") {
+        if frames_or_track.get("samples").is_none() {
+            return Ok(None);
+        }
+        let track = crate::video_mp4::VideoTrack::from_json(frames_or_track)?;
+        return Ok(Some((crate::video_mp4::mux_mp4(&track)?, "mp4")));
+    }
+    let frames = frames_or_track
+        .get("frames")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    Ok(crate::test_video::encode_gif(&frames, video)?.map(|bytes| (bytes, "gif")))
 }
 
 fn slug(text: &str) -> String {
@@ -357,19 +415,25 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
                 }
                 Response::text(200, "ok")
             }
+            ("POST", "/@imp/mp4") => saved_size(
+                request
+                    .json()
+                    .ok_or_else(|| anyhow!("the request has no JSON body"))
+                    .and_then(|body| save_mp4(&root, &body)),
+            ),
+            ("POST", "/@imp/gif") => saved_size(
+                request
+                    .json()
+                    .ok_or_else(|| anyhow!("the request has no JSON body"))
+                    .and_then(|body| save_gif(&root, &body)),
+            ),
             ("POST", "/@imp/video") => {
                 if let (Some(dir), Some(body)) = (&video_dir, request.json()) {
-                    let frames = body
-                        .get("frames")
-                        .and_then(Value::as_array)
-                        .cloned()
-                        .unwrap_or_default();
-                    match crate::test_video::encode_gif(&frames, &video) {
-                        Ok(Some(bytes)) => {
-                            let target = dir.join(format!("{}.gif", slug(&file_name(&file))));
-                            if std::fs::create_dir_all(dir).is_ok()
-                                && std::fs::write(&target, bytes).is_ok()
-                            {
+                    match spec_video(&body, &video) {
+                        Ok(Some((bytes, extension))) => {
+                            let target =
+                                dir.join(format!("{}.{extension}", slug(&file_name(&file))));
+                            if write_file(&target, &bytes).is_ok() {
                                 emit(dim(format!("  video: {}", relative_posix(&root, &target))));
                             }
                         }
@@ -524,13 +588,22 @@ fn write_base64(target: &Path, data: &str) -> Result<()> {
     Ok(())
 }
 
-fn select_files(
-    root: &Path,
-    paths: &[String],
+struct Selection<'a> {
+    paths: &'a [String],
     unit: bool,
     e2e: bool,
-    exclude: &[String],
-) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
+    clips: bool,
+    exclude: &'a [String],
+}
+
+fn select_files(root: &Path, selection: Selection) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
+    let Selection {
+        paths,
+        unit,
+        e2e,
+        clips,
+        exclude,
+    } = selection;
     for target in paths {
         let path = resolve(root, target);
         let Ok(meta) = std::fs::metadata(&path) else {
@@ -538,7 +611,7 @@ fn select_files(
         };
         if meta.is_file() && !is_test_file(&path.to_string_lossy()) {
             bail!(
-                "not a test file: {target} - unit tests end with .test.js, e2e specs with .spec.js"
+                "not a test file: {target} - unit tests end with .test.js, e2e specs with .spec.js, clips with .clip.js"
             );
         }
     }
@@ -551,9 +624,11 @@ fn select_files(
     .into_iter()
     .filter(|file| is_test_file(&file.to_string_lossy()))
     .collect();
-    let unit_only = unit && !e2e;
-    let e2e_only = e2e && !unit;
-    let units = if e2e_only {
+    let named_files = paths
+        .iter()
+        .any(|target| std::fs::metadata(resolve(root, target)).is_ok_and(|meta| meta.is_file()));
+    let level = unit || e2e || clips;
+    let units = if level && !unit {
         Vec::new()
     } else {
         files
@@ -562,15 +637,16 @@ fn select_files(
             .cloned()
             .collect()
     };
-    let specs = if unit_only {
-        Vec::new()
-    } else {
-        files
-            .iter()
-            .filter(|file| is_spec_file(&file.to_string_lossy()))
-            .cloned()
-            .collect()
-    };
+    let take_specs = !level || e2e;
+    let take_clips = clips || (!level && named_files);
+    let specs = files
+        .iter()
+        .filter(|file| {
+            let path = file.to_string_lossy();
+            (take_specs && is_spec_file(&path)) || (take_clips && is_clip_file(&path))
+        })
+        .cloned()
+        .collect();
     Ok((units, specs))
 }
 
@@ -585,6 +661,10 @@ fn print_choose_level() {
     println!(
         "  {}    run every *.spec.js file, each in its own browser",
         bold("imp test --e2e")
+    );
+    println!(
+        "  {}  run every *.clip.js file, each in its own browser",
+        bold("imp test --clips")
     );
     println!("  {}   run a single test file", bold("imp test <file>"));
     println!(
@@ -777,12 +857,16 @@ pub fn run_tests(options: TestOptions) -> Result<i32> {
     } else {
         None
     };
+    let exclude = get_strings(&config, &["test", "exclude"]);
     let (units, specs) = select_files(
         &root,
-        &options.paths,
-        options.unit,
-        options.e2e,
-        &get_strings(&config, &["test", "exclude"]),
+        Selection {
+            paths: &options.paths,
+            unit: options.unit,
+            e2e: options.e2e,
+            clips: options.clips,
+            exclude: &exclude,
+        },
     )?;
     let to_relative = |file: &PathBuf| relative_posix(&root, file);
     if options.list {
@@ -806,8 +890,11 @@ pub fn run_tests(options: TestOptions) -> Result<i32> {
             .map(|dir| absolute(root.join(dir))),
         video_dir: video_dir.as_ref().map(|dir| absolute(root.join(dir))),
     };
-    if options.unit || options.e2e {
+    if options.unit || options.e2e || options.clips {
         let mut passthrough = Vec::new();
+        if let Some(env) = &options.env {
+            passthrough.extend(["--env".to_string(), env.clone()]);
+        }
         if let Some(filter) = &options.filter {
             passthrough.extend(["--filter".to_string(), filter.clone()]);
         }
@@ -844,8 +931,8 @@ pub fn run_tests(options: TestOptions) -> Result<i32> {
     let file = &files[0];
     let browser_path = resolve_browser(get_str(&config, &["test", "browser"]))?;
     let emit: Emit = Arc::new(|line| println!("{line}"));
-    let totals = if is_spec_file(&file.to_string_lossy()) {
-        let app = crate::start::start_e2e_app(&root, &config, options.mocks)?;
+    let totals = if is_browser_file(&file.to_string_lossy()) {
+        let app = crate::start::start_e2e_app(&root, &config, options.mocks, options.env.clone())?;
         let level = Level::E2e {
             browser: &browser_path,
             app: &app,

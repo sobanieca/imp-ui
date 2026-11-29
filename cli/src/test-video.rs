@@ -2,7 +2,8 @@ use anyhow::Result;
 use base64::Engine;
 use serde_json::Value;
 
-const MIN_FRAME_DELAY_MS: f64 = 20.0;
+const MIN_FRAME_DELAY_CENTISECONDS: u64 = 2;
+const SPACING_TOLERANCE_MS: f64 = 0.5;
 
 pub fn encode_gif(frames: &[Value], options: &Value) -> Result<Option<Vec<u8>>> {
     let number =
@@ -16,7 +17,7 @@ pub fn encode_gif(frames: &[Value], options: &Value) -> Result<Option<Vec<u8>>> 
     else {
         return Ok(None);
     };
-    let min_spacing = 1000.0 / fps;
+    let min_spacing = 1000.0 / fps - SPACING_TOLERANCE_MS;
     let mut selected: Vec<(&str, f64)> = Vec::new();
     let mut last_kept = f64::NEG_INFINITY;
     for frame in frames {
@@ -40,16 +41,19 @@ pub fn encode_gif(frames: &[Value], options: &Value) -> Result<Option<Vec<u8>>> 
     if selected.is_empty() {
         return Ok(None);
     }
-    let fallback_delay = (1000.0 / fps).round();
+    let centiseconds = |milliseconds: f64| (milliseconds / 10.0).round().max(0.0) as u64;
+    let last_end = selected.last().map(|(_, elapsed)| *elapsed).unwrap_or(0.0) + 1000.0 / fps;
     let mut decoded = Vec::new();
     for (index, (data, elapsed)) in selected.iter().enumerate() {
         let bytes = base64::engine::general_purpose::STANDARD.decode(data)?;
-        let image =
-            image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)?.to_rgba8();
-        let delay = match selected.get(index + 1) {
-            Some((_, next)) => (next - elapsed).round().max(MIN_FRAME_DELAY_MS),
-            None => fallback_delay,
-        };
+        let image = image::load_from_memory(&bytes)?.to_rgba8();
+        let end = selected
+            .get(index + 1)
+            .map(|(_, next)| *next)
+            .unwrap_or(last_end);
+        let delay = centiseconds(end)
+            .saturating_sub(centiseconds(*elapsed))
+            .max(MIN_FRAME_DELAY_CENTISECONDS);
         decoded.push((image, delay));
     }
     let (width, height) = decoded[0].0.dimensions();
@@ -66,7 +70,7 @@ pub fn encode_gif(frames: &[Value], options: &Value) -> Result<Option<Vec<u8>>> 
                 &mut pixels,
                 10,
             );
-            frame.delay = (delay / 10.0).round() as u16;
+            frame.delay = delay as u16;
             encoder.write_frame(&frame)?;
         }
     }

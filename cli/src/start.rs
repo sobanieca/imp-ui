@@ -1071,6 +1071,7 @@ pub fn start_e2e_app(
     root: &Path,
     config: &Config,
     mocks: Option<bool>,
+    env_alias: Option<String>,
 ) -> Result<crate::test::E2eApp> {
     let entry = crate::config::get_str(config, &["test", "entry"]).unwrap_or("index.html");
     let entry_path = root.join(entry);
@@ -1086,6 +1087,7 @@ pub fn start_e2e_app(
         config,
         AppOptions {
             mocks,
+            env_alias,
             ..AppOptions::default()
         },
     )?);

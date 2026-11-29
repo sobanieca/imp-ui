@@ -116,7 +116,8 @@ These are the conventions:
 | [dev-server-mocks](dev-server-mocks.md)                                     | Mocks from *.mock.js files, run by imp start, reached through the worker             |
 | [service-worker-dev-mode](service-worker-dev-mode.md)                       | Dev mode is startDevMode() in any worker; a project keeps its own                    |
 | [fake-timers](fake-timers.md)                                               | fakeTimers option: virtual clock for unit tests                                      |
-| [test-video-recording](test-video-recording.md)                             | E2E GIF recording via CDP screencast, native encode, no ffmpeg                       |
+| [test-video-recording](test-video-recording.md)                             | E2E recording via CDP screencast: GIF in imp, MP4 by browser WebCodecs               |
+| [recorded-clips](recorded-clips.md)                                         | `*.clip.js` files: `record()` with a clock of the page, MP4 or GIF output            |
 | [component-preview](component-preview.md)                                   | imp preview: *.preview.js scenarios, their code and manual, on one page              |
 | [preview-export](preview-export.md)                                         | imp preview --output: the gallery as one element that any page embeds                |
 | [in-page-review-capture](in-page-review-capture.md)                         | One capture engine: dev review files and the bugReport component                     |

@@ -281,7 +281,7 @@ pub fn run(args: &[String]) -> Result<i32> {
             }
         }
         "test" => {
-            let mut boolean_flags = vec!["--list", "--unit", "--e2e"];
+            let mut boolean_flags = vec!["--list", "--unit", "--e2e", "--clips"];
             boolean_flags.extend(MOCK_FLAGS);
             let filtered = without(rest, &boolean_flags);
             let jobs = match flag(rest, "jobs") {
@@ -297,11 +297,13 @@ pub fn run(args: &[String]) -> Result<i32> {
                 list: has(rest, "--list"),
                 unit: has(rest, "--unit"),
                 e2e: has(rest, "--e2e"),
+                clips: has(rest, "--clips"),
                 jobs,
                 filter: flag(rest, "filter"),
                 screenshot_dir: flag(rest, "screenshots"),
                 video_dir: flag(rest, "video"),
                 mocks: mock_flag(rest),
+                env: flag(rest, "env"),
             })?;
             crate::version_manager::notify_update(rest);
             return Ok(code);

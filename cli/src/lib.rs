@@ -89,4 +89,6 @@ pub mod time;
 pub mod version;
 #[path = "version-manager.rs"]
 pub mod version_manager;
+#[path = "video-mp4.rs"]
+pub mod video_mp4;
 pub mod walk;

@@ -1,5 +1,7 @@
 import { createClock } from './test-clock.js'
 import { piercingBrowser, piercingPage } from './test-page.js'
+import { createRecorder } from './test-record.js'
+import { defaultBitrate, encodeMp4 } from './video-encoder.js'
 
 const REGISTRY_KEY = Symbol.for('imp.test.registry')
 
@@ -172,7 +174,7 @@ async function runRegistry(registry, { context, defaultTimeout, filter, onFailur
     registry.running = false
     for (const restore of registry.restores.splice(0)) {
       try {
-        restore()
+        await restore()
       } catch {
         /* already restored */
       }
@@ -271,6 +273,39 @@ async function stopScreencast({ client, frames, onFrame }) {
   return frames
 }
 
+const SPACING_TOLERANCE_MS = 0.5
+
+function spacedFrames(frames, { fps, maxDuration }) {
+  const base = frames[0]?.timestamp
+  const kept = []
+  let last = -Infinity
+  for (const frame of frames) {
+    const elapsed = (frame.timestamp - base) * 1000
+    if (elapsed > maxDuration * 1000) break
+    if (elapsed - last < 1000 / fps - SPACING_TOLERANCE_MS) continue
+    kept.push({ data: frame.data, elapsed })
+    last = elapsed
+  }
+  return kept.map(({ data, elapsed }, index) => {
+    const end = kept[index + 1]?.elapsed ?? elapsed + 1000 / fps
+    return {
+      blob: new Blob([Uint8Array.fromBase64(data)], { type: 'image/jpeg' }),
+      timestamp: Math.round(elapsed * 1000),
+      duration: Math.round((end - elapsed) * 1000),
+    }
+  })
+}
+
+async function specVideo(frames, options) {
+  if (options.format !== 'mp4') return { frames }
+  const timed = spacedFrames(frames, options)
+  if (!timed.length) return {}
+  const bitmap = await createImageBitmap(timed[0].blob)
+  const bitrate = defaultBitrate(bitmap.width, bitmap.height, options.fps)
+  bitmap.close()
+  return encodeMp4(timed, { fps: options.fps, bitrate })
+}
+
 async function runSpec() {
   const browser = await connectBrowser({ width: 800, height: 600 })
   let page = null
@@ -289,12 +324,19 @@ async function runSpec() {
     }
     if (run.video) recording = await startScreencast(page, run.video)
     const registry = freshRegistry()
+    const record = createRecorder({
+      page,
+      post,
+      log: (text) => out(dim(text)),
+      onTestEnd: (stop) => registry.restores.push(stop),
+    })
     await importTests()
     return await runRegistry(registry, {
       context: {
         page: piercingPage(page, { save: savePageScreenshot }),
         browser: piercingBrowser(browser, { save: savePageScreenshot }),
         baseUrl: run.baseUrl,
+        record,
       },
       defaultTimeout: run.e2eTimeout,
       filter: run.filter,
@@ -312,8 +354,12 @@ async function runSpec() {
     })
   } finally {
     if (recording) {
-      const frames = await stopScreencast(recording).catch(() => [])
-      await post('/@imp/video', { frames }).catch(() => {})
+      try {
+        const frames = await stopScreencast(recording).catch(() => [])
+        await post('/@imp/video', await specVideo(frames, run.video))
+      } catch (error) {
+        out(red(`  failed to record the video - ${errorMessage(error)}`))
+      }
     }
     if (page) {
       await page.evaluate(() => globalThis.__impFlushTelemetry?.()).catch(() => {})

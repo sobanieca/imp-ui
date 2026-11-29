@@ -51,7 +51,7 @@ has its own `imp.json` (or `imp.jsonc`) and its own `dependencies/` folder.
   something outside the project uses. imp always applies its own rule set on top. See
   **[Linting](lint.md)**.
 - **`test`** holds the testing options for `imp test`: `entry`, `browser`, `exclude`, and a `video`
-  block that records an end-to-end test as a GIF. See **[Testing](testing.md)**.
+  block that records an end-to-end test as a GIF or an MP4. See **[Testing](testing.md)**.
 - **`preview`** holds the options for `imp preview`: `exclude` for paths to leave out, `themes` for
   your own theme modules, `translations` for the languages the preview switcher offers, `groups` for
   the module that names the catalog groups, and `entry` for an HTML file that frames every preview
