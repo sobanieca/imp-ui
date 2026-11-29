@@ -60,18 +60,24 @@ USAGE
                                         CycloneDX bill of materials instead, by default to
                                         sbom.cdx.json | --output: another path for it)
   imp test <file>                       run one test file in headless Chrome: *.test.js
-                                        unit in a blank page, *.spec.js e2e against the app,
-                                        *.clip.js records a clip of the app
-  imp test --unit | --e2e | --clips     run every file of that level in parallel: a unit file
+                                        unit in a blank page, *.spec.js e2e against the app
+  imp test --unit | --e2e               run every file of that level in parallel: a unit file
                                         in a page of its own, a spec in a browser of its own -
                                         passing files are summarized,
                                         failing files print their full output
                                         (--jobs <n> caps parallelism | --filter <text> |
                                         --list prints the selected files as JSON |
                                         --screenshots <dir> saves a screenshot per failed e2e test |
-                                        --video <dir> records each e2e spec as a GIF or an MP4 |
+                                        --video <dir> records each e2e spec, to find a failure |
+                                        --video-format gif | mp4 (default mp4) |
                                         --env <name> selects an "environments" entry |
                                         --mock / --no-mock: serve the "mocks" folder to e2e specs)
+  imp clip [...paths]                   record each *.clip.js file as a video of the app, for a
+                                        pull request or a page (--video <dir>, default
+                                        "clip.dir" or .imp/clips | --video-format gif | mp4,
+                                        default "clip.format" or mp4 | --jobs <n> |
+                                        --filter <text> | --list | --env <name> |
+                                        --mock / --no-mock)
   imp resize <image> [-w <px>] [-h <px>]   shrink an oversized PNG/JPEG asset in place,
                      [--output <path>]  keeping aspect ratio (-w & -h: fit within that box |
                      [--stretch]        --stretch: exact -wx-h, may distort |

@@ -21,6 +21,7 @@ works from any subfolder. In a monorepo, each app folder carries its own `imp.js
 | `fmt`               | object                               | see below    | `imp fmt`                                                         |
 | `lint`              | object                               | `{}`         | `imp lint`                                                        |
 | `test`              | object                               | `{}`         | `imp test`                                                        |
+| `clip`              | `{ dir, format }`                    | `{}`         | `imp clip` (`--video`, `--video-format` win)                      |
 | `map`               | path of the application map file     | -            | `imp map`; `imp init` writes `src/app-map.js`                     |
 | `preview`           | object                               | `{}`         | `imp preview`                                                     |
 | `pwa`               | object                               | -            | `imp start`, `imp build`                                          |
@@ -71,9 +72,9 @@ works from any subfolder. In a monorepo, each app folder carries its own `imp.js
   "test": {
     "entry": "index.html",
     "browser": "/usr/bin/chromium",
-    "exclude": ["drafts/"],
-    "video": { "enable": true, "fps": 10, "maxDuration": 30, "width": 800, "quality": 80 }
+    "exclude": ["drafts/"]
   },
+  "clip": { "dir": "public", "format": "mp4" },
   "preview": {
     "exclude": ["vendor-demos"],
     "themes": ["src/theme/light.js", "src/theme/brand-dark.js"],
@@ -96,7 +97,7 @@ works from any subfolder. In a monorepo, each app folder carries its own `imp.js
 
 Inside `pwa`, only `name` and `icon` are necessary. Every other block is optional, as a whole and in
 each part. When the `mocks` block is present, both of its keys are necessary. For the full detail of
-each block, read [fmt](fmt.md), [lint](lint.md), [testing](testing.md),
+each block, read [fmt](fmt.md), [lint](lint.md), [testing](testing.md), [clip](clip.md),
 [dependencies](dependencies.md), [preview](preview.md), [mocks](mocks.md),
 [service-worker](service-worker.md), [start](start.md) and [build](build.md).
 

@@ -1,0 +1,8 @@
+$ imp test --e2e --video vids --video-format webm  (cwd: tests/fixtures/test-list)
+exit code: 1
+
+--- stdout ---
+(empty)
+
+--- stderr ---
+[ERROR] --video-format must be gif or mp4, got 'webm'

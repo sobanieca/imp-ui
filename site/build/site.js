@@ -55,6 +55,7 @@ const PAGE_ORDER = [
   'analytics',
   'build-flags',
   'testing',
+  'clips',
   'lint',
   'fmt',
   'dependencies',

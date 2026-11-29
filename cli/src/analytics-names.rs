@@ -4,7 +4,7 @@ use crate::lint_rules::{analytics_uses, unreadable_analytics_name_problem};
 use crate::lint_support::{Ctx, line_column, parse};
 use crate::names::{analytics_name_problem_of, analytics_subject};
 use crate::paths::relative_posix;
-use crate::project_files::{is_mock_file, is_preview_file, is_test_file};
+use crate::project_files::{is_clip_file, is_mock_file, is_preview_file, is_test_file};
 use crate::walk::{Collect, collect_files};
 use anyhow::{Result, bail};
 use oxc::allocator::Allocator;
@@ -52,7 +52,7 @@ pub fn names_in(source: &str) -> Vec<NameUse> {
 }
 
 fn is_development_file(path: &str) -> bool {
-    is_test_file(path) || is_preview_file(path) || is_mock_file(path)
+    is_test_file(path) || is_clip_file(path) || is_preview_file(path) || is_mock_file(path)
 }
 
 pub fn report_duplicate_analytics_names(root: &Path, config: &Config) -> Result<usize> {

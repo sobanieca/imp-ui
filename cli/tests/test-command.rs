@@ -4,7 +4,7 @@ use support::*;
 
 #[test]
 fn test_command_transcripts() {
-    let cases: [(&str, &[&str], &str); 27] = [
+    let cases: [(&str, &[&str], &str); 29] = [
         ("test-unit-pass", &["test", "counter.test.js"], "test-unit"),
         ("test-fake-timers", &["test"], "test-fake-timers"),
         ("test-mock", &["test", "profile.test.js"], "test-mock"),
@@ -39,6 +39,16 @@ fn test_command_transcripts() {
             "test-list",
         ),
         ("test-not-a-test-file", &["test", "app.js"], "basic"),
+        (
+            "test-video-format-needs-video",
+            &["test", "--e2e", "--video-format", "gif"],
+            "test-list",
+        ),
+        (
+            "test-bad-video-format",
+            &["test", "--e2e", "--video", "vids", "--video-format", "webm"],
+            "test-list",
+        ),
         ("test-no-files", &["test"], "with-config"),
         (
             "test-missing-entry",
@@ -179,7 +189,17 @@ fn test_e2e() {
         ),
     );
 
-    let result = run_imp(&["test", "counter.spec.js", "--video", "vids"], &dir.path);
+    let result = run_imp(
+        &[
+            "test",
+            "counter.spec.js",
+            "--video",
+            "vids",
+            "--video-format",
+            "gif",
+        ],
+        &dir.path,
+    );
     let bytes = std::fs::read(dir.join("vids/counter.spec.js.gif")).unwrap_or_default();
     let is_gif = bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a");
     assert_snapshot(
@@ -187,7 +207,7 @@ fn test_e2e() {
         &format!(
             "{}\n[animated gif written: {}]\n",
             transcript(
-                "imp test counter.spec.js --video vids  (cwd: <tmp>)",
+                "imp test counter.spec.js --video vids --video-format gif  (cwd: <tmp>)",
                 &without_telemetry(result)
             ),
             is_gif && !bytes.is_empty()
@@ -202,10 +222,6 @@ fn test_e2e_mp4_video() {
     }
     let dir = TempDir::new();
     copy_directory(&fixture("test-e2e"), &dir.path);
-    write(
-        &dir.join("imp.json"),
-        "{\"test\":{\"video\":{\"format\":\"mp4\"}}}",
-    );
     let result = run_imp(&["test", "counter.spec.js", "--video", "vids"], &dir.path);
     let bytes = std::fs::read(dir.join("vids/counter.spec.js.mp4")).unwrap_or_default();
     check(
@@ -213,47 +229,7 @@ fn test_e2e_mp4_video() {
             && result.stdout.contains("video: vids/counter.spec.js.mp4")
             && bytes.get(4..8) == Some(b"ftyp".as_slice()),
         format!(
-            "the spec must be recorded as an MP4 file:\n{}\n{}",
-            result.stdout, result.stderr
-        ),
-    );
-}
-
-#[test]
-fn test_clips() {
-    if !has_browser() {
-        return;
-    }
-    let dir = TempDir::new();
-    copy_directory(&fixture("test-e2e"), &dir.path);
-    write(
-        &dir.join("counter.clip.js"),
-        "import { expect, test } from 'imp/test'\n\nconst late = () => document.querySelector('counter-banner').shadowRoot.querySelector('#late-note')\n\ntest('records the late note', async ({ page, record }) => {\n  const clip = await record({ fps: 30, viewport: { width: 320, height: 240 } })\n  await page.click('#later')\n  await clip.until(late)\n  expect(clip.frames).toEqual(8)\n  await clip.play(0.5)\n  expect(clip.frames).toEqual(23)\n  const saved = await clip.save('out/counter.mp4')\n  expect(saved.frames).toEqual(23)\n  await clip.save('out/counter.gif')\n  await clip.still('out/counter.jpg', 0.5)\n  await expect(() => clip.save('out/counter.webm')).toThrow('.mp4 or .gif')\n})\n\ntest('the page has its real clock again', async ({ page }) => {\n  const start = await page.evaluate(() => performance.now())\n  await page.waitForFunction((from) => performance.now() > from + 50, {}, start)\n})\n",
-    );
-
-    let listed = run_imp(&["test", "--list"], &dir.path);
-    let clips = run_imp(&["test", "--clips", "--list"], &dir.path);
-    check(
-        listed.stdout.trim() == "[\"counter.spec.js\"]"
-            && clips.stdout.trim() == "[\"counter.clip.js\"]",
-        format!(
-            "a clip file must run only with --clips:\n{}\n{}",
-            listed.stdout, clips.stdout
-        ),
-    );
-
-    let result = run_imp(&["test", "counter.clip.js"], &dir.path);
-    let mp4 = std::fs::read(dir.join("out/counter.mp4")).unwrap_or_default();
-    let gif = std::fs::read(dir.join("out/counter.gif")).unwrap_or_default();
-    let jpg = std::fs::read(dir.join("out/counter.jpg")).unwrap_or_default();
-    check(
-        result.code == 0
-            && result.stdout.contains("clip: out/counter.mp4")
-            && mp4.get(4..8) == Some(b"ftyp".as_slice())
-            && gif.starts_with(b"GIF89a")
-            && jpg.starts_with(&[0xff, 0xd8]),
-        format!(
-            "the clip must write an MP4, a GIF and a still:\n{}\n{}",
+            "--video must record the spec as an MP4 file by default:\n{}\n{}",
             result.stdout, result.stderr
         ),
     );

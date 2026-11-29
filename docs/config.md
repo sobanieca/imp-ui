@@ -50,8 +50,10 @@ has its own `imp.json` (or `imp.jsonc`) and its own `dependencies/` folder.
 - **`lint`** holds more lint settings: `rules`, `exclude`, and `publicExports` for code that
   something outside the project uses. imp always applies its own rule set on top. See
   **[Linting](lint.md)**.
-- **`test`** holds the testing options for `imp test`: `entry`, `browser`, `exclude`, and a `video`
-  block that records an end-to-end test as a GIF or an MP4. See **[Testing](testing.md)**.
+- **`test`** holds the testing options for `imp test`: `entry`, `browser` and `exclude`. See
+  **[Testing](testing.md)**.
+- **`clip`** holds the options for `imp clip`: `dir` for the folder of the videos, and `format`,
+  `"mp4"` or `"gif"`. See **[Clips](clips.md)**.
 - **`preview`** holds the options for `imp preview`: `exclude` for paths to leave out, `themes` for
   your own theme modules, `translations` for the languages the preview switcher offers, `groups` for
   the module that names the catalog groups, and `entry` for an HTML file that frames every preview

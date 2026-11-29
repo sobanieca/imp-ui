@@ -9,6 +9,8 @@ const registry = (globalThis[REGISTRY_KEY] ??= {
   afterAll: [],
   spies: [],
   restores: [],
+  finishers: [],
+  current: null,
   running: false,
 })
 

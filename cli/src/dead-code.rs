@@ -3,7 +3,7 @@ use crate::config::{Config, get_path, get_strings, public_directory};
 use crate::html_document::{is_javascript_type, is_local_script_source, is_module_type, read_html};
 use crate::lint_support::{binding_names, line_column, parse};
 use crate::paths::{normalize, relative_posix};
-use crate::project_files::{is_mock_file, is_preview_file, is_test_file};
+use crate::project_files::{is_clip_file, is_mock_file, is_preview_file, is_test_file};
 use crate::walk::{Collect, collect_files, is_within_prefix};
 use anyhow::Result;
 use oxc::allocator::Allocator;
@@ -201,7 +201,7 @@ fn collect_module(source: &str) -> Option<Record> {
 }
 
 fn is_development_entry(path: &str) -> bool {
-    is_test_file(path) || is_preview_file(path) || is_mock_file(path)
+    is_test_file(path) || is_clip_file(path) || is_preview_file(path) || is_mock_file(path)
 }
 
 fn is_relative(specifier: &str) -> bool {

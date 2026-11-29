@@ -85,6 +85,8 @@ const freshRegistry = () => {
     afterAll: [],
     spies: [],
     restores: [],
+    finishers: [],
+    current: null,
     running: false,
   }
   globalThis[REGISTRY_KEY] = registry
@@ -158,6 +160,7 @@ async function runRegistry(registry, { context, defaultTimeout, filter, onFailur
     let failure = null
     let clock = null
     registry.running = true
+    registry.current = entry
     try {
       clock = createTestClock(entry.fakeTimers, environment)
       const testContext = clock ? { ...context, clock } : context
@@ -166,12 +169,21 @@ async function runRegistry(registry, { context, defaultTimeout, filter, onFailur
     } catch (error) {
       failure = error
     }
+    for (const finish of registry.finishers.splice(0)) {
+      if (failure !== null) break
+      try {
+        await finish()
+      } catch (error) {
+        failure = error
+      }
+    }
     try {
       await runHooks(registry.afterEach, clock ? { ...context, clock } : context)
     } catch (error) {
       failure ??= error
     }
     registry.running = false
+    registry.current = null
     for (const restore of registry.restores.splice(0)) {
       try {
         await restore()
@@ -324,20 +336,23 @@ async function runSpec() {
     }
     if (run.video) recording = await startScreencast(page, run.video)
     const registry = freshRegistry()
-    const record = createRecorder({
-      page,
-      post,
-      log: (text) => out(dim(text)),
-      onTestEnd: (stop) => registry.restores.push(stop),
-    })
+    const context = {
+      page: piercingPage(page, { save: savePageScreenshot }),
+      browser: piercingBrowser(browser, { save: savePageScreenshot }),
+      baseUrl: run.baseUrl,
+    }
+    if (run.clip) {
+      context.record = createRecorder({
+        page,
+        post,
+        registry,
+        format: run.clip.format,
+        log: (text) => out(dim(text)),
+      })
+    }
     await importTests()
     return await runRegistry(registry, {
-      context: {
-        page: piercingPage(page, { save: savePageScreenshot }),
-        browser: piercingBrowser(browser, { save: savePageScreenshot }),
-        baseUrl: run.baseUrl,
-        record,
-      },
+      context,
       defaultTimeout: run.e2eTimeout,
       filter: run.filter,
       environment: 'e2e',
@@ -376,7 +391,7 @@ async function savePageScreenshot(path, data) {
 
 let counts
 try {
-  counts = run.mode === 'e2e' ? await runSpec() : await runUnit()
+  counts = run.mode === 'unit' ? await runUnit() : await runSpec()
 } catch (error) {
   out(`  ${red('✗')} failed to run`)
   out(red(indentMessage(error)))

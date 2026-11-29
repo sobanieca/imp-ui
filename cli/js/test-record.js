@@ -16,8 +16,6 @@ const positive = (value, name) => {
   return value
 }
 
-const extension = (path) => /\.([a-z0-9]+)$/i.exec(String(path))?.[1]?.toLowerCase()
-
 const pngBlob = (data) => new Blob([Uint8Array.fromBase64(data)], { type: 'image/png' })
 
 const blobBase64 = async (blob) => new Uint8Array(await blob.arrayBuffer()).toBase64()
@@ -30,19 +28,32 @@ async function jpegBase64(blob) {
   return blobBase64(await canvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY }))
 }
 
-async function savedBytes(response) {
+async function saved(response) {
   const result = await response.json()
   if (!response.ok) throw new Error(result.error)
-  return result.bytes
+  return result
 }
 
 const kilobytes = (bytes) => `${Math.round(bytes / 100) / 10} kB`
 
-export function createRecorder({ page, post, log, onTestEnd }) {
+const stillSeconds = (value) => {
+  if (typeof value !== 'number' || !(value >= 0)) {
+    throw new Error(`clip.still(seconds) takes a number of seconds from 0, got ${value}`)
+  }
+  return value
+}
+
+export function createRecorder({ page, post, registry, format, log }) {
   return async function record(options = {}) {
+    const test = registry.current
+    if (!test) throw new Error('record() runs inside a test')
+    if (test.recorded)
+      throw new Error('record() runs once per test - put each clip in a test of its own')
+    test.recorded = true
     const fps = positive(options.fps, 'fps') ?? DEFAULT_FPS
     const maxBytes = positive(options.maxBytes, 'maxBytes')
     const bitrate = positive(options.bitrate, 'bitrate')
+    const name = registry.tests.length > 1 ? test.name : undefined
     const frameMs = 1000 / fps
     if (options.viewport) await page.setViewport(options.viewport)
     const { identifier } = await page.evaluateOnNewDocument(installRecordClock, { key: CLOCK_KEY })
@@ -51,6 +62,7 @@ export function createRecorder({ page, post, log, onTestEnd }) {
     const area = options.clip ?? { x: 0, y: 0, width: viewport.width, height: viewport.height }
     const frames = []
     let stopped = false
+    let still
 
     const step = () =>
       page.evaluate(
@@ -63,7 +75,7 @@ export function createRecorder({ page, post, log, onTestEnd }) {
       )
 
     const capture = async () => {
-      if (stopped) throw new Error('this clip is stopped - call record() again for a new clip')
+      if (stopped) throw new Error('the clip is saved - record() starts a clip only once per test')
       await step()
       const data = await page.screenshot({
         clip: area,
@@ -72,12 +84,7 @@ export function createRecorder({ page, post, log, onTestEnd }) {
         optimizeForSpeed: true,
       })
       frames.push(pngBlob(data))
-    }
-
-    const frameAt = (seconds) => {
-      if (!frames.length) throw new Error('the clip has no frames yet')
-      const index = Math.min(frames.length - 1, Math.max(0, Math.round(seconds * fps)))
-      return frames[index]
+      if (frames.length % Math.ceil(fps) === 0) await post('/@imp/alive', {})
     }
 
     const timedFrames = () =>
@@ -87,7 +94,7 @@ export function createRecorder({ page, post, log, onTestEnd }) {
         duration: Math.round(1_000_000 / fps),
       }))
 
-    const writeMp4 = async (path) => {
+    const writeMp4 = async () => {
       const timed = timedFrames()
       const seconds = frames.length / fps
       const { width, height } = await frameSize(frames[0])
@@ -95,32 +102,45 @@ export function createRecorder({ page, post, log, onTestEnd }) {
       if (maxBytes) rate = Math.min(rate, (maxBytes * 8) / seconds)
       for (let attempt = 1; ; attempt++) {
         const encoded = await encodeMp4(timed, { fps, bitrate: rate })
-        const bytes = await savedBytes(await post('/@imp/mp4', { path, ...encoded }))
-        if (!maxBytes || bytes <= maxBytes) return bytes
+        const result = await saved(await post('/@imp/clip', { test: name, maxBytes, ...encoded }))
+        if (result.written) return result
         if (attempt === MAX_SIZE_ATTEMPTS) {
           throw new Error(
-            `clip.save('${path}') could not fit ${maxBytes} bytes - the smallest file has ${bytes} bytes; record fewer seconds or a smaller clip`,
+            `the clip ${result.path} does not fit maxBytes ${maxBytes} - the smallest file has ${result.bytes} bytes; record fewer seconds or a smaller clip`,
           )
         }
-        rate *= Math.min(SIZE_STEP, maxBytes / bytes)
+        rate *= Math.min(SIZE_STEP, maxBytes / result.bytes)
       }
     }
 
-    const writeGif = async (path) => {
+    const writeGif = async () => {
       const data = await Promise.all(frames.map(blobBase64))
-      const bytes = await savedBytes(
-        await post('/@imp/gif', {
-          path,
+      const result = await saved(
+        await post('/@imp/clip', {
+          test: name,
+          maxBytes,
           fps,
           frames: data.map((frame, index) => ({ data: frame, timestamp: index / fps })),
         }),
       )
-      if (maxBytes && bytes > maxBytes) {
+      if (!result.written) {
         throw new Error(
-          `clip.save('${path}') wrote ${bytes} bytes, over maxBytes ${maxBytes} - a GIF has no bitrate to lower; record fewer seconds or a smaller clip`,
+          `the clip ${result.path} has ${result.bytes} bytes, over maxBytes ${maxBytes} - a GIF has no bitrate to lower; record fewer seconds or a smaller clip`,
         )
       }
-      return bytes
+      return result
+    }
+
+    const writeStill = async () => {
+      if (still > frames.length / fps) {
+        throw new Error(
+          `clip.still(${still}) is after the end of the clip, at ${frames.length / fps} s`,
+        )
+      }
+      const index = Math.min(frames.length - 1, Math.round(still * fps))
+      const data = await jpegBase64(frames[index])
+      const result = await saved(await post('/@imp/still', { test: name, data }))
+      log(`  still: ${result.path}`)
     }
 
     const stop = async () => {
@@ -129,7 +149,18 @@ export function createRecorder({ page, post, log, onTestEnd }) {
       await page.removeScriptToEvaluateOnNewDocument(identifier).catch(() => {})
       await page.evaluate((key) => globalThis[Symbol.for(key)]?.stop(), CLOCK_KEY).catch(() => {})
     }
-    onTestEnd(stop)
+
+    const save = async () => {
+      await stop()
+      if (!frames.length)
+        throw new Error('the clip has no frames - call clip.play() or clip.until()')
+      const result = format === 'gif' ? await writeGif() : await writeMp4()
+      log(`  clip: ${result.path} (${kilobytes(result.bytes)}, ${frames.length} frames)`)
+      if (still !== undefined) await writeStill()
+    }
+
+    registry.finishers.push(save)
+    registry.restores.push(stop)
 
     return {
       get frames() {
@@ -154,27 +185,9 @@ export function createRecorder({ page, post, log, onTestEnd }) {
         const count = Math.round(positive(seconds, 'seconds') * fps)
         for (let index = 0; index < count; index++) await step()
       },
-      async still(path, seconds = 0) {
-        const blob = frameAt(seconds)
-        const kind = extension(path)
-        if (kind !== 'png' && kind !== 'jpg' && kind !== 'jpeg') {
-          throw new Error(`clip.still('${path}') writes a .png, .jpg or .jpeg file`)
-        }
-        const data = kind === 'png' ? await blobBase64(blob) : await jpegBase64(blob)
-        await post('/@imp/save', { path, data })
-        log(`  still: ${path}`)
+      still(seconds = frames.length / fps) {
+        still = stillSeconds(seconds)
       },
-      async save(path) {
-        if (!frames.length) throw new Error(`clip.save('${path}') has no frames to write`)
-        const kind = extension(path)
-        if (kind !== 'mp4' && kind !== 'gif') {
-          throw new Error(`clip.save('${path}') writes a .mp4 or .gif file`)
-        }
-        const bytes = kind === 'mp4' ? await writeMp4(path) : await writeGif(path)
-        log(`  clip: ${path} (${kilobytes(bytes)}, ${frames.length} frames)`)
-        return { path, bytes, frames: frames.length, seconds: frames.length / fps }
-      },
-      stop,
     }
   }
 }

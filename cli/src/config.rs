@@ -273,6 +273,7 @@ fn validate(config: &Config, name: &str) -> Result<()> {
         "pwa",
         "environments",
         "build",
+        "clip",
     ] {
         if let Some(value) = config.get(key)
             && !value.is_object()
@@ -414,27 +415,13 @@ fn validate(config: &Config, name: &str) -> Result<()> {
             "invalid {name} - 'preview.groups' must be a path to a module exporting the component groups"
         );
     }
-    if let Some(video) = get_path(config, &["test", "video"]) {
-        if !video.is_object() {
-            bail!("invalid {name} - 'test.video' must be an object");
-        }
-        if video.get("enable").is_some_and(|value| !value.is_boolean()) {
-            bail!("invalid {name} - 'test.video.enable' must be true or false");
-        }
-        if video
-            .get("format")
-            .is_some_and(|value| value.as_str() != Some("gif") && value.as_str() != Some("mp4"))
-        {
-            bail!("invalid {name} - 'test.video.format' must be \"gif\" or \"mp4\"");
-        }
-        for key in ["fps", "maxDuration", "width", "quality"] {
-            if video
-                .get(key)
-                .is_some_and(|value| !is_positive_number(value))
-            {
-                bail!("invalid {name} - 'test.video.{key}' must be a positive number");
-            }
-        }
+    if get_path(config, &["clip", "dir"]).is_some_and(|value| !value.is_string()) {
+        bail!("invalid {name} - 'clip.dir' must be a string");
+    }
+    if get_path(config, &["clip", "format"])
+        .is_some_and(|value| value.as_str() != Some("gif") && value.as_str() != Some("mp4"))
+    {
+        bail!("invalid {name} - 'clip.format' must be \"gif\" or \"mp4\"");
     }
     if let Some(dependencies) = config.get("dependencies").and_then(Value::as_object) {
         for (alias, specifier) in dependencies {

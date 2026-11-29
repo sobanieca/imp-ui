@@ -15,8 +15,8 @@ CI.
 
 There is one command, `imp test`, and the name of a file chooses the level. A `*.test.js` file runs
 in a blank page of a headless Chrome, with no app behind it. A `*.spec.js` file runs against a
-served app, in a headless Chrome. A `*.clip.js` file runs like a spec, but it records a video and is
-no test level, see `recorded-clips.md`. All three import their API from `imp/test`, which is
+served app, in a headless Chrome. A `*.clip.js` file is no test, and `imp clip` records it, see
+`recorded-clips.md`. All three kinds of file import their API from `imp/test`, which is
 `cli/js/test-library.js`. That API holds
 `test`, `test.only` and `test.skip`, with a timeout per test. It holds `beforeAll`, `beforeEach`,
 `afterEach` and `afterAll`. It holds a set of `expect` matchers. The file walker of imp feeds the
@@ -51,7 +51,7 @@ discovery.
     external tool. The isolation of one spec per process is exactly what makes a fan-out to a
     subprocess equivalent to a run of each spec alone.
   - **A bare `imp test` refuses to guess.** With no flag for a level, and with more than one
-    candidate file, imp prints the ways to run. Those are `--unit`, `--e2e`, `--clips`, and a
+    candidate file, imp prints the ways to run. Those are `--unit`, `--e2e`, and a
     single file. imp then exits with a **non-zero** code, and runs nothing. That case covers a bare
     `imp test`, a directory, and several paths. So imp never runs a partial or unintended subset in
     silence, and a stray `imp test` in a CI step fails loudly, in place of passing green with

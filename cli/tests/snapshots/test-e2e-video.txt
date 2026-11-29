@@ -1,4 +1,4 @@
-$ imp test counter.spec.js --video vids  (cwd: <tmp>)
+$ imp test counter.spec.js --video vids --video-format gif  (cwd: <tmp>)
 exit code: 0
 
 --- stdout ---

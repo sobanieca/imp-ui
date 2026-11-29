@@ -73,6 +73,28 @@ fn port_flag(args: &[String]) -> Result<Option<u16>> {
 }
 
 const MOCK_FLAGS: [&str; 2] = ["--mock", "--no-mock"];
+
+fn video_format_flag(args: &[String]) -> Result<Option<String>> {
+    let format = valued_flag(
+        args,
+        "--video-format",
+        "--video-format needs a format, like '--video-format gif'",
+    )?;
+    match format.as_deref() {
+        None | Some("gif" | "mp4") => Ok(format),
+        Some(other) => bail!("--video-format must be gif or mp4, got '{other}'"),
+    }
+}
+
+fn jobs_flag(args: &[String]) -> Result<Option<usize>> {
+    match flag(args, "jobs") {
+        None => Ok(None),
+        Some(raw) => match js_number(&raw) {
+            Some(value) if value > 0.0 => Ok(Some(value.floor() as usize)),
+            _ => bail!("--jobs must be a positive integer, got '{raw}'"),
+        },
+    }
+}
 const RELOAD_FLAG: &str = "--no-reload";
 
 fn mock_flag(args: &[String]) -> Option<bool> {
@@ -281,27 +303,38 @@ pub fn run(args: &[String]) -> Result<i32> {
             }
         }
         "test" => {
-            let mut boolean_flags = vec!["--list", "--unit", "--e2e", "--clips"];
+            let mut boolean_flags = vec!["--list", "--unit", "--e2e"];
             boolean_flags.extend(MOCK_FLAGS);
             let filtered = without(rest, &boolean_flags);
-            let jobs = match flag(rest, "jobs") {
-                None => None,
-                Some(raw) => match js_number(&raw) {
-                    Some(value) if value > 0.0 => Some(value.floor() as usize),
-                    _ => bail!("--jobs must be a positive integer, got '{raw}'"),
-                },
-            };
             let code = crate::test::run_tests(crate::test::TestOptions {
                 root: cwd(),
                 paths: positional(&filtered),
                 list: has(rest, "--list"),
                 unit: has(rest, "--unit"),
                 e2e: has(rest, "--e2e"),
-                clips: has(rest, "--clips"),
-                jobs,
+                jobs: jobs_flag(rest)?,
                 filter: flag(rest, "filter"),
                 screenshot_dir: flag(rest, "screenshots"),
                 video_dir: flag(rest, "video"),
+                video_format: video_format_flag(rest)?,
+                mocks: mock_flag(rest),
+                env: flag(rest, "env"),
+            })?;
+            crate::version_manager::notify_update(rest);
+            return Ok(code);
+        }
+        "clip" => {
+            let mut boolean_flags = vec!["--list"];
+            boolean_flags.extend(MOCK_FLAGS);
+            let filtered = without(rest, &boolean_flags);
+            let code = crate::test::run_clips(crate::test::ClipOptions {
+                root: cwd(),
+                paths: positional(&filtered),
+                list: has(rest, "--list"),
+                jobs: jobs_flag(rest)?,
+                filter: flag(rest, "filter"),
+                video_dir: flag(rest, "video"),
+                video_format: video_format_flag(rest)?,
                 mocks: mock_flag(rest),
                 env: flag(rest, "env"),
             })?;

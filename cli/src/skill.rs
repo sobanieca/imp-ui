@@ -239,6 +239,12 @@ pub const SKILLS: &[Skill] = &[
         summary: "unit tests in a blank page and e2e specs against the app, both in Chrome",
     },
     Skill {
+        name: "clip",
+        group: "toolkit",
+        aliases: &["clips", "clip.js", "record", "video"],
+        summary: "recording a planned, smooth video of the app from a *.clip.js file with imp clip",
+    },
+    Skill {
         name: "dependencies",
         group: "toolkit",
         aliases: &["deps", "install", "uninstall"],

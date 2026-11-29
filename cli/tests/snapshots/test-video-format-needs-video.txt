@@ -1,0 +1,8 @@
+$ imp test --e2e --video-format gif  (cwd: tests/fixtures/test-list)
+exit code: 1
+
+--- stdout ---
+(empty)
+
+--- stderr ---
+[ERROR] --video-format needs --video <dir>, like '--video videos --video-format gif'

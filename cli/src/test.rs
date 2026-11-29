@@ -1,13 +1,11 @@
 use crate::browser::{Chrome, RunnerPage, UnitBrowser, resolve_browser};
 use crate::bundler::{Assets, ImpLibrary, Mock, Options, bundle};
 use crate::colors::{bold, dim, green, red};
-use crate::config::{Config, get_path, get_str, get_strings, load_imp_config};
+use crate::config::{Config, get_str, get_strings, load_imp_config};
 use crate::http_server::{Request, Response, Server};
 use crate::js_scan::{extract_calls, parse_string_literal, split_first_argument};
 use crate::paths::{absolute, file_name, relative_posix, resolve};
-use crate::project_files::{
-    is_browser_file, is_clip_file, is_spec_file, is_test_file, is_unit_file,
-};
+use crate::project_files::{is_clip_file, is_spec_file, is_test_file, is_unit_file};
 use crate::walk::{Collect, collect_files};
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
@@ -29,17 +27,45 @@ pub struct TestOptions {
     pub list: bool,
     pub unit: bool,
     pub e2e: bool,
-    pub clips: bool,
     pub jobs: Option<usize>,
     pub filter: Option<String>,
     pub screenshot_dir: Option<String>,
     pub video_dir: Option<String>,
+    pub video_format: Option<String>,
     pub mocks: Option<bool>,
     pub env: Option<String>,
 }
 
+pub struct ClipOptions {
+    pub root: PathBuf,
+    pub paths: Vec<String>,
+    pub list: bool,
+    pub jobs: Option<usize>,
+    pub filter: Option<String>,
+    pub video_dir: Option<String>,
+    pub video_format: Option<String>,
+    pub mocks: Option<bool>,
+    pub env: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Command {
+    Test,
+    Clip,
+}
+
+impl Command {
+    fn name(self) -> &'static str {
+        match self {
+            Command::Test => "test",
+            Command::Clip => "clip",
+        }
+    }
+}
+
 const UNIT_TIMEOUT: u64 = 5_000;
 const E2E_TIMEOUT: u64 = 30_000;
+const CLIP_TIMEOUT: u64 = 600_000;
 
 #[derive(Default, Clone, Copy)]
 pub struct Counts {
@@ -187,14 +213,11 @@ struct Run {
     ready: Condvar,
 }
 
-fn video_options(config: &Config) -> Value {
-    let video = |key: &str, fallback: f64| {
-        get_path(config, &["test", "video", key])
-            .and_then(Value::as_f64)
-            .unwrap_or(fallback)
-    };
-    let format = get_str(config, &["test", "video", "format"]).unwrap_or("gif");
-    json!({ "format": format, "fps": video("fps", 10.0), "maxDuration": video("maxDuration", 30.0), "width": video("width", 800.0), "quality": video("quality", 80.0) })
+const DEFAULT_VIDEO_FORMAT: &str = "mp4";
+const DEFAULT_CLIP_DIR: &str = ".imp/clips";
+
+fn spec_video_options(format: &str) -> Value {
+    json!({ "format": format, "fps": 10.0, "maxDuration": 30.0, "width": 800.0, "quality": 80.0 })
 }
 
 fn write_file(target: &Path, bytes: &[u8]) -> Result<()> {
@@ -205,15 +228,28 @@ fn write_file(target: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn save_mp4(root: &Path, body: &Value) -> Result<usize> {
-    let target = resolve(root, body.get("path").and_then(Value::as_str).unwrap_or(""));
-    let bytes = crate::video_mp4::mux_mp4(&crate::video_mp4::VideoTrack::from_json(body)?)?;
-    write_file(&target, &bytes)?;
-    Ok(bytes.len())
+fn clip_name(file: &Path) -> String {
+    let name = file_name(file);
+    let name = name
+        .strip_suffix(".clip.js")
+        .or_else(|| name.strip_suffix(".clip.mjs"))
+        .unwrap_or(&name);
+    slug(name)
 }
 
-fn save_gif(root: &Path, body: &Value) -> Result<usize> {
-    let target = resolve(root, body.get("path").and_then(Value::as_str).unwrap_or(""));
+fn clip_target(dir: &Path, file: &Path, body: &Value, extension: &str) -> PathBuf {
+    let test = body
+        .get("test")
+        .and_then(Value::as_str)
+        .map(|test| format!("-{}", slug(test)))
+        .unwrap_or_default();
+    dir.join(format!("{}{test}.{extension}", clip_name(file)))
+}
+
+fn encode_clip(body: &Value, format: &str) -> Result<Vec<u8>> {
+    if format == "mp4" {
+        return crate::video_mp4::mux_mp4(&crate::video_mp4::VideoTrack::from_json(body)?);
+    }
     let frames = body
         .get("frames")
         .and_then(Value::as_array)
@@ -221,15 +257,35 @@ fn save_gif(root: &Path, body: &Value) -> Result<usize> {
         .unwrap_or_default();
     let fps = body.get("fps").and_then(Value::as_f64).unwrap_or(30.0);
     let options = json!({ "fps": fps, "maxDuration": f64::from(u32::MAX) });
-    let bytes = crate::test_video::encode_gif(&frames, &options)?
-        .ok_or_else(|| anyhow!("the clip has no frames"))?;
-    write_file(&target, &bytes)?;
-    Ok(bytes.len())
+    crate::test_video::encode_gif(&frames, &options)?
+        .ok_or_else(|| anyhow!("the clip has no frames"))
 }
 
-fn saved_size(result: Result<usize>) -> Response {
+fn save_clip(root: &Path, dir: &Path, file: &Path, body: &Value, format: &str) -> Result<Value> {
+    let bytes = encode_clip(body, format)?;
+    let target = clip_target(dir, file, body, format);
+    let fits = body
+        .get("maxBytes")
+        .and_then(Value::as_u64)
+        .is_none_or(|limit| bytes.len() as u64 <= limit);
+    if fits {
+        write_file(&target, &bytes)?;
+    }
+    Ok(json!({ "bytes": bytes.len(), "written": fits, "path": relative_posix(root, &target) }))
+}
+
+fn save_still(root: &Path, dir: &Path, file: &Path, body: &Value) -> Result<Value> {
+    let target = clip_target(dir, file, body, "jpg");
+    write_base64(
+        &target,
+        body.get("data").and_then(Value::as_str).unwrap_or(""),
+    )?;
+    Ok(json!({ "path": relative_posix(root, &target) }))
+}
+
+fn json_result(result: Result<Value>) -> Response {
     match result {
-        Ok(bytes) => Response::json(200, &json!({ "bytes": bytes })),
+        Ok(value) => Response::json(200, &value),
         Err(error) => Response::json(500, &json!({ "error": format!("{error:#}") })),
     }
 }
@@ -282,12 +338,13 @@ enum Level<'a> {
 }
 
 struct Suite<'a> {
+    command: Command,
     root: &'a Path,
-    config: &'a Config,
     dependencies: &'a [String],
     filter: Option<String>,
     screenshot_dir: Option<PathBuf>,
     video_dir: Option<PathBuf>,
+    video_format: String,
 }
 
 struct FileRun<'a> {
@@ -320,19 +377,27 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
         Level::E2e { app, .. } => Some(app),
     };
     let suite = options.suite;
+    let clip = suite.command == Command::Clip;
     let screenshot_dir = app.and(suite.screenshot_dir.clone());
     let video_dir = app.and(suite.video_dir.clone());
-    let video = video_options(suite.config);
+    let video_format = suite.video_format.clone();
+    let video = spec_video_options(&video_format);
+    let mode = match (app.is_some(), clip) {
+        (false, _) => "unit",
+        (true, false) => "e2e",
+        (true, true) => "clip",
+    };
     let run_config = json!({
-        "mode": if app.is_some() { "e2e" } else { "unit" },
+        "mode": mode,
         "filter": suite.filter,
         "color": crate::colors::red("x") != "x",
         "unitTimeout": UNIT_TIMEOUT,
-        "e2eTimeout": E2E_TIMEOUT,
+        "e2eTimeout": if clip { CLIP_TIMEOUT } else { E2E_TIMEOUT },
         "baseUrl": app.map(|app| app.base_url.clone()),
         "mockServer": app.is_some_and(|app| app.mock_server),
         "screenshots": screenshot_dir.is_some(),
-        "video": if video_dir.is_some() { video.clone() } else { Value::Null },
+        "video": if video_dir.is_some() && !clip { video.clone() } else { Value::Null },
+        "clip": if clip { json!({ "format": video_format }) } else { Value::Null },
     });
     let handler_state = state.clone();
     let code = Arc::new(options.code);
@@ -341,10 +406,12 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
     let file = options.file.to_path_buf();
     let emit = options.emit;
     let handler = move |request: Request| -> Response {
+        *handler_state.activity.lock().unwrap() = Instant::now();
         let path = request.path.as_str();
         match (request.method.as_str(), path) {
             ("GET", "/") => Response::new(200, "text/html; charset=utf-8", runner_page()),
             ("GET", "/favicon.ico") => Response::empty(204),
+            ("POST", "/@imp/alive") => Response::empty(204),
             ("GET", "/@imp/run.json") => Response::json(200, &run_config),
             ("GET", "/@imp/test.js") => Response::new(
                 200,
@@ -364,7 +431,6 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
                 Response::text(200, value.unwrap_or_default())
             }
             ("POST", "/@imp/out") => {
-                *handler_state.activity.lock().unwrap() = Instant::now();
                 if let Some(lines) = request.json().and_then(|body| body.get("lines").cloned()) {
                     for line in lines.as_array().into_iter().flatten() {
                         let text = line.as_str().unwrap_or("").to_string();
@@ -415,19 +481,15 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
                 }
                 Response::text(200, "ok")
             }
-            ("POST", "/@imp/mp4") => saved_size(
-                request
-                    .json()
-                    .ok_or_else(|| anyhow!("the request has no JSON body"))
-                    .and_then(|body| save_mp4(&root, &body)),
+            ("POST", "/@imp/clip") => json_result(
+                request_body(&request, clip, &video_dir)
+                    .and_then(|(dir, body)| save_clip(&root, dir, &file, &body, &video_format)),
             ),
-            ("POST", "/@imp/gif") => saved_size(
-                request
-                    .json()
-                    .ok_or_else(|| anyhow!("the request has no JSON body"))
-                    .and_then(|body| save_gif(&root, &body)),
+            ("POST", "/@imp/still") => json_result(
+                request_body(&request, clip, &video_dir)
+                    .and_then(|(dir, body)| save_still(&root, dir, &file, &body)),
             ),
-            ("POST", "/@imp/video") => {
+            ("POST", "/@imp/video") if !clip => {
                 if let (Some(dir), Some(body)) = (&video_dir, request.json()) {
                     match spec_video(&body, &video) {
                         Ok(Some((bytes, extension))) => {
@@ -469,6 +531,20 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
         url: format!("http://127.0.0.1:{port}/"),
         _server: crate::http_server::spawn(listener, Arc::new(handler)),
     })
+}
+
+fn request_body<'a>(
+    request: &Request,
+    clip: bool,
+    dir: &'a Option<PathBuf>,
+) -> Result<(&'a Path, Value)> {
+    let Some(dir) = dir.as_deref().filter(|_| clip) else {
+        bail!("only a clip file records a clip - run it with imp clip");
+    };
+    let body = request
+        .json()
+        .ok_or_else(|| anyhow!("the request has no JSON body"))?;
+    Ok((dir, body))
 }
 
 fn await_counts(state: &Run, page: &mut dyn RunnerPage, idle_limit: Duration) -> Result<Counts> {
@@ -573,7 +649,8 @@ fn run_file<'a>(
         parts.push(format!("{} skipped", totals.skipped));
     }
     emit(format!(
-        "\nimp test: {} {}",
+        "\nimp {}: {} {}",
+        suite.command.name(),
         parts.join(", "),
         dim(format!("(1 file, {}ms)", started.elapsed().as_millis()))
     ));
@@ -592,8 +669,50 @@ struct Selection<'a> {
     paths: &'a [String],
     unit: bool,
     e2e: bool,
-    clips: bool,
     exclude: &'a [String],
+}
+
+fn check_named_files(root: &Path, paths: &[String], command: Command) -> Result<()> {
+    for target in paths {
+        let path = resolve(root, target);
+        let Ok(meta) = std::fs::metadata(&path) else {
+            bail!("path not found: {target}")
+        };
+        let path = path.to_string_lossy();
+        if !meta.is_file() {
+            continue;
+        }
+        match command {
+            Command::Test if is_clip_file(&path) => {
+                bail!("{target} is a clip file - record it with 'imp clip {target}'")
+            }
+            Command::Test if !is_test_file(&path) => bail!(
+                "not a test file: {target} - unit tests end with .test.js, e2e specs with .spec.js"
+            ),
+            Command::Clip if !is_clip_file(&path) => {
+                bail!("not a clip file: {target} - a clip file ends with .clip.js")
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn discover(
+    root: &Path,
+    paths: &[String],
+    exclude: &[String],
+    keep: fn(&str) -> bool,
+) -> Result<Vec<PathBuf>> {
+    Ok(collect_files(Collect {
+        root,
+        paths,
+        extensions: &["js", "mjs"],
+        exclude,
+    })?
+    .into_iter()
+    .filter(|file| keep(&file.to_string_lossy()))
+    .collect())
 }
 
 fn select_files(root: &Path, selection: Selection) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
@@ -601,33 +720,11 @@ fn select_files(root: &Path, selection: Selection) -> Result<(Vec<PathBuf>, Vec<
         paths,
         unit,
         e2e,
-        clips,
         exclude,
     } = selection;
-    for target in paths {
-        let path = resolve(root, target);
-        let Ok(meta) = std::fs::metadata(&path) else {
-            bail!("path not found: {target}")
-        };
-        if meta.is_file() && !is_test_file(&path.to_string_lossy()) {
-            bail!(
-                "not a test file: {target} - unit tests end with .test.js, e2e specs with .spec.js, clips with .clip.js"
-            );
-        }
-    }
-    let files: Vec<PathBuf> = collect_files(Collect {
-        root,
-        paths,
-        extensions: &["js", "mjs"],
-        exclude,
-    })?
-    .into_iter()
-    .filter(|file| is_test_file(&file.to_string_lossy()))
-    .collect();
-    let named_files = paths
-        .iter()
-        .any(|target| std::fs::metadata(resolve(root, target)).is_ok_and(|meta| meta.is_file()));
-    let level = unit || e2e || clips;
+    check_named_files(root, paths, Command::Test)?;
+    let files = discover(root, paths, exclude, is_test_file)?;
+    let level = unit || e2e;
     let units = if level && !unit {
         Vec::new()
     } else {
@@ -637,16 +734,15 @@ fn select_files(root: &Path, selection: Selection) -> Result<(Vec<PathBuf>, Vec<
             .cloned()
             .collect()
     };
-    let take_specs = !level || e2e;
-    let take_clips = clips || (!level && named_files);
-    let specs = files
-        .iter()
-        .filter(|file| {
-            let path = file.to_string_lossy();
-            (take_specs && is_spec_file(&path)) || (take_clips && is_clip_file(&path))
-        })
-        .cloned()
-        .collect();
+    let specs = if level && !e2e {
+        Vec::new()
+    } else {
+        files
+            .iter()
+            .filter(|file| is_spec_file(&file.to_string_lossy()))
+            .cloned()
+            .collect()
+    };
     Ok((units, specs))
 }
 
@@ -661,10 +757,6 @@ fn print_choose_level() {
     println!(
         "  {}    run every *.spec.js file, each in its own browser",
         bold("imp test --e2e")
-    );
-    println!(
-        "  {}  run every *.clip.js file, each in its own browser",
-        bold("imp test --clips")
     );
     println!("  {}   run a single test file", bold("imp test <file>"));
     println!(
@@ -765,7 +857,7 @@ fn run_spec_files(
     let executable = std::env::current_exe()?;
     Ok(run_pool(files.len(), jobs, |_: &mut (), index| {
         let output = std::process::Command::new(&executable)
-            .arg("test")
+            .arg(suite.command.name())
             .arg(relative_posix(suite.root, &files[index]))
             .args(passthrough)
             .current_dir(suite.root)
@@ -801,7 +893,8 @@ fn run_level(suite: &Suite, run: LevelRun) -> Result<i32> {
         files.len(),
         if files.len() == 1 { "file" } else { "files" }
     );
-    println!("imp test: running {file_count} in parallel\n");
+    let command = suite.command.name();
+    println!("imp {command}: running {file_count} in parallel\n");
     let mut results = Vec::new();
     if !run.units.is_empty() {
         results.extend(run_unit_files(suite, run.units, run.jobs, run.browser));
@@ -828,7 +921,7 @@ fn run_level(suite: &Suite, run: LevelRun) -> Result<i32> {
         parts.push(red(format!("{failed} failed")));
     }
     println!(
-        "\nimp test: {} {}",
+        "\nimp {command}: {} {}",
         parts.join(", "),
         dim(format!(
             "({file_count}, {}ms)",
@@ -838,25 +931,68 @@ fn run_level(suite: &Suite, run: LevelRun) -> Result<i32> {
     Ok(if failed > 0 { 1 } else { 0 })
 }
 
+fn project_dependencies(config: &Config) -> Vec<String> {
+    crate::config::dependencies(config)
+        .into_iter()
+        .map(|(alias, _)| alias)
+        .collect()
+}
+
+fn passthrough_flags(flags: &[(&str, &Option<String>)], mocks: Option<bool>) -> Vec<String> {
+    let mut passthrough = Vec::new();
+    for (name, value) in flags {
+        if let Some(value) = value {
+            passthrough.extend([format!("--{name}"), value.clone()]);
+        }
+    }
+    if let Some(mocks) = mocks {
+        passthrough.push(if mocks { "--mock" } else { "--no-mock" }.into());
+    }
+    passthrough
+}
+
+fn list_files(root: &Path, files: &[PathBuf]) -> Result<i32> {
+    let listed: Vec<String> = files
+        .iter()
+        .map(|file| relative_posix(root, file))
+        .collect();
+    println!("{}", serde_json::to_string(&listed)?);
+    Ok(0)
+}
+
+fn run_single_file(
+    suite: &Suite,
+    config: &Config,
+    file: &Path,
+    mocks: Option<bool>,
+    env: Option<String>,
+) -> Result<i32> {
+    let started = Instant::now();
+    let browser_path = resolve_browser(get_str(config, &["test", "browser"]))?;
+    let emit: Emit = Arc::new(|line| println!("{line}"));
+    let totals = if is_unit_file(&file.to_string_lossy()) {
+        let mut browser = None;
+        run_file(suite, file, &emit, started, || {
+            Ok(Level::Unit(ready_browser(&mut browser, &browser_path)?))
+        })
+    } else {
+        let app = crate::start::start_e2e_app(suite.root, config, mocks, env)?;
+        let level = Level::E2e {
+            browser: &browser_path,
+            app: &app,
+        };
+        run_file(suite, file, &emit, started, || Ok(level))
+    };
+    Ok(if totals.failed > 0 { 1 } else { 0 })
+}
+
 pub fn run_tests(options: TestOptions) -> Result<i32> {
     let root = options.root.clone();
     let config = load_imp_config(&root)?;
-    let dependencies: Vec<String> = crate::config::dependencies(&config)
-        .into_iter()
-        .map(|(alias, _)| alias)
-        .collect();
-    let video_enabled =
-        get_path(&config, &["test", "video", "enable"]).and_then(Value::as_bool) == Some(true);
-    let video_dir = if options.video_dir.is_some() || video_enabled {
-        Some(
-            options
-                .video_dir
-                .clone()
-                .unwrap_or_else(|| ".imp/videos".into()),
-        )
-    } else {
-        None
-    };
+    let dependencies = project_dependencies(&config);
+    if options.video_format.is_some() && options.video_dir.is_none() {
+        bail!("--video-format needs --video <dir>, like '--video videos --video-format gif'");
+    }
     let exclude = get_strings(&config, &["test", "exclude"]);
     let (units, specs) = select_files(
         &root,
@@ -864,53 +1000,46 @@ pub fn run_tests(options: TestOptions) -> Result<i32> {
             paths: &options.paths,
             unit: options.unit,
             e2e: options.e2e,
-            clips: options.clips,
             exclude: &exclude,
         },
     )?;
-    let to_relative = |file: &PathBuf| relative_posix(&root, file);
-    if options.list {
-        let listed: Vec<String> = units.iter().chain(specs.iter()).map(to_relative).collect();
-        println!("{}", serde_json::to_string(&listed)?);
-        return Ok(0);
-    }
     let files: Vec<PathBuf> = units.iter().chain(specs.iter()).cloned().collect();
+    if options.list {
+        return list_files(&root, &files);
+    }
     if files.is_empty() {
         println!("no test files found (unit tests end with .test.js, e2e specs with .spec.js)");
         return Ok(0);
     }
     let suite = Suite {
+        command: Command::Test,
         root: &root,
-        config: &config,
         dependencies: &dependencies,
         filter: options.filter.clone(),
         screenshot_dir: options
             .screenshot_dir
             .as_ref()
             .map(|dir| absolute(root.join(dir))),
-        video_dir: video_dir.as_ref().map(|dir| absolute(root.join(dir))),
+        video_dir: options
+            .video_dir
+            .as_ref()
+            .map(|dir| absolute(root.join(dir))),
+        video_format: options
+            .video_format
+            .clone()
+            .unwrap_or_else(|| DEFAULT_VIDEO_FORMAT.into()),
     };
-    if options.unit || options.e2e || options.clips {
-        let mut passthrough = Vec::new();
-        if let Some(env) = &options.env {
-            passthrough.extend(["--env".to_string(), env.clone()]);
-        }
-        if let Some(filter) = &options.filter {
-            passthrough.extend(["--filter".to_string(), filter.clone()]);
-        }
-        if let Some(dir) = &options.screenshot_dir {
-            passthrough.extend(["--screenshots".to_string(), dir.clone()]);
-        }
-        if let Some(dir) = &options.video_dir {
-            passthrough.extend(["--video".to_string(), dir.clone()]);
-        }
-        if let Some(mocks) = options.mocks {
-            passthrough.push(if mocks {
-                "--mock".into()
-            } else {
-                "--no-mock".into()
-            });
-        }
+    if options.unit || options.e2e {
+        let passthrough = passthrough_flags(
+            &[
+                ("env", &options.env),
+                ("filter", &options.filter),
+                ("screenshots", &options.screenshot_dir),
+                ("video", &options.video_dir),
+                ("video-format", &options.video_format),
+            ],
+            options.mocks,
+        );
         let browser = resolve_browser(get_str(&config, &["test", "browser"]))?;
         return run_level(
             &suite,
@@ -927,24 +1056,64 @@ pub fn run_tests(options: TestOptions) -> Result<i32> {
         print_choose_level();
         return Ok(1);
     }
-    let started = Instant::now();
-    let file = &files[0];
-    let browser_path = resolve_browser(get_str(&config, &["test", "browser"]))?;
-    let emit: Emit = Arc::new(|line| println!("{line}"));
-    let totals = if is_browser_file(&file.to_string_lossy()) {
-        let app = crate::start::start_e2e_app(&root, &config, options.mocks, options.env.clone())?;
-        let level = Level::E2e {
-            browser: &browser_path,
-            app: &app,
-        };
-        run_file(&suite, file, &emit, started, || Ok(level))
-    } else {
-        let mut browser = None;
-        run_file(&suite, file, &emit, started, || {
-            Ok(Level::Unit(ready_browser(&mut browser, &browser_path)?))
-        })
+    run_single_file(&suite, &config, &files[0], options.mocks, options.env)
+}
+
+pub fn run_clips(options: ClipOptions) -> Result<i32> {
+    let root = options.root.clone();
+    let config = load_imp_config(&root)?;
+    let dependencies = project_dependencies(&config);
+    check_named_files(&root, &options.paths, Command::Clip)?;
+    let exclude = get_strings(&config, &["test", "exclude"]);
+    let files = discover(&root, &options.paths, &exclude, is_clip_file)?;
+    if options.list {
+        return list_files(&root, &files);
+    }
+    if files.is_empty() {
+        println!("no clip files found (a clip file ends with .clip.js)");
+        return Ok(0);
+    }
+    let video_dir = options
+        .video_dir
+        .clone()
+        .or_else(|| get_str(&config, &["clip", "dir"]).map(str::to_string))
+        .unwrap_or_else(|| DEFAULT_CLIP_DIR.into());
+    let suite = Suite {
+        command: Command::Clip,
+        root: &root,
+        dependencies: &dependencies,
+        filter: options.filter.clone(),
+        screenshot_dir: None,
+        video_dir: Some(absolute(root.join(&video_dir))),
+        video_format: options
+            .video_format
+            .clone()
+            .or_else(|| get_str(&config, &["clip", "format"]).map(str::to_string))
+            .unwrap_or_else(|| DEFAULT_VIDEO_FORMAT.into()),
     };
-    Ok(if totals.failed > 0 { 1 } else { 0 })
+    if files.len() > 1 {
+        let passthrough = passthrough_flags(
+            &[
+                ("env", &options.env),
+                ("filter", &options.filter),
+                ("video", &Some(video_dir)),
+                ("video-format", &Some(suite.video_format.clone())),
+            ],
+            options.mocks,
+        );
+        let browser = resolve_browser(get_str(&config, &["test", "browser"]))?;
+        return run_level(
+            &suite,
+            LevelRun {
+                units: &[],
+                specs: &files,
+                jobs: options.jobs.unwrap_or_else(default_jobs),
+                browser: &browser,
+                passthrough: &passthrough,
+            },
+        );
+    }
+    run_single_file(&suite, &config, &files[0], options.mocks, options.env)
 }
 
 fn indent(text: &str) -> String {
