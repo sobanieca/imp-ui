@@ -287,6 +287,34 @@ the default `4400`. Set a fixed port for a project, so you do not repeat the fla
 }
 ```
 
+### Start modes - `imp start --list`
+
+A project with more than one environment has more than one way to start. To see them, run
+`imp start --list`. It prints one line per environment of `imp.json`, with the `description` of the
+environment, or its file when it has no description:
+
+```
+$ imp start --list
+imp start                      the landing page, locally
+imp start --env app            the game, locally
+imp start --env app-christmas  the game with the Christmas scene, on any day
+```
+
+The first line is the plain `imp start`. It uses the `default` environment, or no environment. Add
+`--json` to get the same rows as JSON, for a script or an agent. `imp start --env` without a name
+prints the list too, and exits with an error. See
+[Environments](config.md#environments---per-target-config) for the `description` key.
+
+When `imp.json` declares environments, every start prints the environment of the session in its
+banner, and the names of all the environments:
+
+```
+env -> app | environments: app, app-christmas | imp start --list
+```
+
+`none` means that the session runs with no environment. `(IMP_ENV)` after the name means that the
+`IMP_ENV` shell variable selected it.
+
 ### The dev server is a local tool
 
 `imp start` and `imp preview` are tools for local development. Do not expose them to other machines.

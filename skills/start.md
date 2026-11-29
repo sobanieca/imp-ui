@@ -3,6 +3,7 @@
 ```
 imp start [file.html] [--port 4400] [--env <name>] [--mock | --no-mock] [--no-reload]
           [--host <address>] [--allow-host <name>]
+imp start --list [--json]
 ```
 
 `imp start` serves the directory that holds the entry HTML file. The default entry is `index.html`
@@ -41,6 +42,22 @@ imp skips an item that the document already contains. You never reference the li
 - **The PWA manifest and icons**, generated while the server runs, when `imp.json` has a `pwa`
   block. So the app is installable while you work. The **offline** service worker is build-only, see
   [build](build.md).
+
+## Start modes - `--list`
+
+**Run `imp start --list` to see how to start a project.** It prints one line per environment of
+`imp.json`: the command, then the `description`, or the file when there is no description. The first
+line is plain `imp start`, which uses the `default` environment or no environment. `--json` prints
+the same rows as an array of `{ command, env, file, description }`. `--env` with no name prints the
+list and exits with code 1. See [config](config.md).
+
+When `imp.json` declares environments, the banner shows the environment of the session:
+
+```
+env -> app | environments: app, app-christmas | imp start --list
+```
+
+`none` means no environment. `(IMP_ENV)` after the name means that the shell variable selected it.
 
 ## What imp serves
 

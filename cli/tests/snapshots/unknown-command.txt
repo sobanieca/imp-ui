@@ -14,6 +14,8 @@ USAGE
                      [--env <name>]     live reload, console + network -> terminal
                                         (--env selects an "environments" entry
                                         from imp.json, exposed as import { env })
+                     [--list] [--json]  print each way to start: one line per
+                                        environment, with its description
                      [--mock]           answer requests from the *.mock.js files in
                      [--no-mock]        the "mocks" folder instead of the network
                                         (--no-mock forces a run against the real API)

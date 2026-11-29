@@ -312,9 +312,20 @@ fn validate(config: &Config, name: &str) -> Result<()> {
         );
     }
     if let Some(environments) = config.get("environments").and_then(Value::as_object) {
-        for (alias, path) in environments {
-            if !path.is_string() {
-                bail!("invalid {name} - environment '{alias}' must be a string path");
+        for (alias, entry) in environments {
+            let valid = match entry {
+                Value::String(path) => !path.is_empty(),
+                Value::Object(fields) => fields.iter().all(|(key, value)| match key.as_str() {
+                    "file" => value.as_str().is_some_and(|path| !path.is_empty()),
+                    "description" => value.is_string(),
+                    _ => false,
+                }),
+                _ => false,
+            };
+            if !valid {
+                bail!(
+                    "invalid {name} - environment '{alias}' must be a file path, or an object with an optional \"file\" path and an optional \"description\""
+                );
             }
         }
     }

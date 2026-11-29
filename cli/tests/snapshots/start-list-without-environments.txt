@@ -1,0 +1,22 @@
+$ imp start --list
+exit code: 0
+
+--- stdout ---
+imp start  no environment
+
+--- stderr ---
+(empty)
+
+--- banner of imp start ---
+[INFO] imp start serving index.html from <tmp>
+  -> http://localhost:<port>/
+  logs -> imp logs (-f follows the session)
+  imp auto-injected | live reload | console + network telemetry
+$ imp start --list
+exit code: 1
+
+--- stdout ---
+(empty)
+
+--- stderr ---
+[ERROR] invalid imp.json - environment 'app' must be a file path, or an object with an optional "file" path and an optional "description"

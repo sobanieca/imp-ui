@@ -180,6 +180,15 @@ pub fn run(args: &[String]) -> Result<i32> {
         }
         "start" => {
             crate::version_manager::notify_update(rest);
+            if has(rest, "--list") {
+                crate::start::list_start_modes(&cwd(), has(rest, "--json"))?;
+                return Ok(0);
+            }
+            if has(rest, "--env") && flag(rest, "env").is_none_or(|name| name.starts_with("--")) {
+                crate::logger::error("--env needs the name of an environment:");
+                crate::start::list_start_modes(&cwd(), false)?;
+                return Ok(1);
+            }
             let entry = positional(&without(rest, &["--mock", "--no-mock", RELOAD_FLAG]))
                 .first()
                 .cloned()

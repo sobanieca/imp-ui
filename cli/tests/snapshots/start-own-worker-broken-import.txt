@@ -3,6 +3,7 @@
 [INFO] imp start serving index.html from <tmp>
   -> http://localhost:<port>/
   logs -> imp logs (-f follows the session)
+  env -> default | environments: default | imp start --list
   imp auto-injected | live reload | console + network telemetry
 
 GET /sw.js

@@ -1,0 +1,43 @@
+$ imp start --list
+exit code: 0
+
+--- stdout ---
+imp start                the landing page
+imp start --env app      the game
+imp start --env staging  env/staging.json
+
+--- stderr ---
+(empty)
+
+$ imp start --list --json
+exit code: 0
+
+--- stdout ---
+[{"command":"imp start","env":"default","file":null,"description":"the landing page"},{"command":"imp start --env app","env":"app","file":"env/app.json","description":"the game"},{"command":"imp start --env staging","env":"staging","file":"env/staging.json","description":null}]
+
+--- stderr ---
+(empty)
+
+$ imp start --env
+exit code: 1
+
+--- stdout ---
+imp start                the landing page
+imp start --env app      the game
+imp start --env staging  env/staging.json
+
+--- stderr ---
+[ERROR] --env needs the name of an environment:
+
+--- banner of imp start ---
+[INFO] imp start serving index.html from <tmp>
+  -> http://localhost:<port>/
+  logs -> imp logs (-f follows the session)
+  env -> default | environments: default, app, staging | imp start --list
+  imp auto-injected | live reload | console + network telemetry
+--- banner of imp start --env app ---
+[INFO] imp start serving index.html from <tmp>
+  -> http://localhost:<port>/
+  logs -> imp logs (-f follows the session)
+  env -> app | environments: default, app, staging | imp start --list
+  imp auto-injected | live reload | console + network telemetry

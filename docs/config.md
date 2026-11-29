@@ -112,6 +112,33 @@ environment:
 }
 ```
 
+An entry can also be an object with a `file` and a `description`. The description tells a reader
+what the environment is for. `imp start --list` prints each environment with its description, so a
+person who opens the project sees how to run it:
+
+```json
+{
+  "environments": {
+    "default": { "description": "the landing page, locally" },
+    "app": { "file": "env/app.json", "description": "the game, locally" },
+    "app-christmas": {
+      "file": "env/app-christmas.json",
+      "description": "the game with the Christmas scene, on any day"
+    }
+  }
+}
+```
+
+```
+$ imp start --list
+imp start                      the landing page, locally
+imp start --env app            the game, locally
+imp start --env app-christmas  the game with the Christmas scene, on any day
+```
+
+Both keys are optional. An entry without a `file` has no values, the same as no environment. In the
+example above, it gives a description to the plain `imp start` run.
+
 Each file is either JSON or a `.env` file. A JSON file is a flat object of string, number, and
 boolean values:
 

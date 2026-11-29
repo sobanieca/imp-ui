@@ -24,7 +24,7 @@ works from any subfolder. In a monorepo, each app folder carries its own `imp.js
 | `map`               | path of the application map file     | -            | `imp map`; `imp init` writes `src/app-map.js`                     |
 | `preview`           | object                               | `{}`         | `imp preview`                                                     |
 | `pwa`               | object                               | -            | `imp start`, `imp build`                                          |
-| `environments`      | alias -> env file path               | `{}`         | `imp start`, `imp build`, `imp preview` (`--env`)                 |
+| `environments`      | alias -> env file path, or object    | `{}`         | `imp start`, `imp build`, `imp preview` (`--env`)                 |
 | `flags`             | array of build flag names            | `[]`         | `imp start`, `imp build` (folds them), `imp preview`              |
 | `mocks`             | `{ folder, enabled }`, both required | -            | `imp start`, `imp preview`, `imp test --e2e` (`--mock` wins)      |
 | `serviceWorker`     | path of your service worker source   | -            | `imp start` (serves it at `/sw.js`), `imp build` (writes `sw.js`) |
@@ -126,7 +126,19 @@ change, see [build](build.md). **`dependencies/`** holds the vendored bundles.
 
 ## Environments - `--env`
 
-`environments` maps an alias to a file of values. Select an alias with `imp start --env dev` or
+`environments` maps an alias to a file of values. An entry can also be an object with an optional
+`file` and an optional `description`. `imp start --list` prints the description, see
+[start](start.md). An entry without `file` has no values. Use it to describe the run with no
+environment:
+
+```json
+"environments": {
+  "default": { "description": "the landing page" },
+  "app": { "file": "env/app.json", "description": "the game" }
+}
+```
+
+Select an alias with `imp start --env dev` or
 `imp build --env prod`. With no flag, imp uses the `IMP_ENV` shell variable, then an alias named
 **`default`**, then no environment. An undeclared alias stops the command, and imp lists the real
 aliases.

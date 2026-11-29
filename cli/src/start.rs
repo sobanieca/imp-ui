@@ -1,7 +1,10 @@
 use crate::colors::{dim, green, red};
 use crate::config::{Config, load_imp_config, mocks_setting, public_directory};
 use crate::dev_log::{DEFAULT_MAX_LOG_ENTRIES, DevLog};
-use crate::environments::{Env, env_injection_script, resolve_environment};
+use crate::environments::{
+    DEFAULT_ALIAS, Env, declared_environments, env_injection_script, resolve_environment,
+    selected_environment,
+};
 use crate::flags::{Flags, flags_injection_script, split_env_and_flags};
 use crate::html_document::{apply_edits, head_edit, read_html};
 use crate::http_server::{Request, Response, content_type};
@@ -893,6 +896,104 @@ pub fn warn_missing_dependencies(app: &App) {
     }
 }
 
+/// One way to run 'imp start': plain, or with one environment of imp.json.
+struct StartMode {
+    command: String,
+    env: Option<String>,
+    file: Option<String>,
+    description: Option<String>,
+}
+
+fn start_modes(config: &Config) -> Vec<StartMode> {
+    let environments = declared_environments(config);
+    let default = environments
+        .iter()
+        .find(|environment| environment.alias == DEFAULT_ALIAS);
+    let mut modes = vec![StartMode {
+        command: "imp start".into(),
+        env: default.map(|environment| environment.alias.clone()),
+        file: default.and_then(|environment| environment.file.clone()),
+        description: default.and_then(|environment| environment.description.clone()),
+    }];
+    for environment in environments
+        .into_iter()
+        .filter(|environment| environment.alias != DEFAULT_ALIAS)
+    {
+        modes.push(StartMode {
+            command: format!("imp start --env {}", environment.alias),
+            env: Some(environment.alias),
+            file: environment.file,
+            description: environment.description,
+        });
+    }
+    modes
+}
+
+/// 'imp start --list': each way to run 'imp start' in this project, one environment of imp.json
+/// per line, with its description, or its file when it has no description.
+pub fn list_start_modes(cwd: &Path, json: bool) -> Result<()> {
+    let config = load_imp_config(cwd)?;
+    let modes = start_modes(&config);
+    if json {
+        let rows: Vec<Value> = modes
+            .iter()
+            .map(|mode| {
+                json!({
+                    "command": mode.command,
+                    "env": mode.env,
+                    "file": mode.file,
+                    "description": mode.description,
+                })
+            })
+            .collect();
+        println!("{}", Value::Array(rows));
+        return Ok(());
+    }
+    let width = modes
+        .iter()
+        .map(|mode| mode.command.len())
+        .max()
+        .unwrap_or(0);
+    for mode in &modes {
+        let text = mode
+            .description
+            .as_deref()
+            .or(mode.file.as_deref())
+            .unwrap_or(if mode.env.is_some() {
+                "no values"
+            } else {
+                "no environment"
+            });
+        println!("{:<width$}  {text}", mode.command);
+    }
+    Ok(())
+}
+
+/// The banner line that names the environment of this session and the other environments of
+/// imp.json. None when imp.json declares no environment.
+pub fn environment_banner_line(config: &Config, requested: Option<&str>) -> Option<String> {
+    let environments = declared_environments(config);
+    if environments.is_empty() {
+        return None;
+    }
+    let selected = match selected_environment(config, requested) {
+        Some(selection) if selection.from_shell => format!("{} (IMP_ENV)", selection.alias),
+        Some(selection) => selection.alias,
+        None => "none".into(),
+    };
+    let names: Vec<&str> = environments
+        .iter()
+        .map(|environment| environment.alias.as_str())
+        .collect();
+    Some(format!(
+        "  env -> {selected} {}",
+        dim(format!(
+            "| environments: {} | imp start --list",
+            names.join(", ")
+        ))
+    ))
+}
+
 pub fn start(options: StartOptions) -> Result<()> {
     let entry_path = match crate::entry::resolve_entry_path(&options.entry, "an HTML file") {
         Ok(path) => path,
@@ -954,6 +1055,11 @@ pub fn start(options: StartOptions) -> Result<()> {
     warn_about_exposed_host(options.host.as_deref());
     warn_about_allowed_hosts(&options.allowed_hosts);
     println!("{}", dim("  logs -> imp logs (-f follows the session)"));
+    if let Some(line) =
+        environment_banner_line(&load_imp_config(&app.root)?, options.env.as_deref())
+    {
+        println!("{line}");
+    }
     println!("{}", reload_banner_line(reload));
     let handler = Arc::new(handler);
     crate::http_server::serve(listener, Arc::new(move |request| handler.handle(request)));

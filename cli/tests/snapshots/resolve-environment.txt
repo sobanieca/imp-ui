@@ -17,7 +17,7 @@ ok: {"API_URL":"https://api.example.com","TOKEN":"ci-token","COUNT":3}
 ok: {"API_URL":"https://dev.example.com","FEATURE":false}
 
 === unknown alias ===
-error: unknown environment 'staging' - defined environments: dev, prod, default, nested, array, broken, missingFile, dotenv
+error: unknown environment 'staging' - defined environments: dev, prod, default, nested, array, broken, missingFile, dotenv, described, noFile
 
 === referenced file missing ===
 error: environment 'missingFile' - file not found: nope.json
@@ -33,6 +33,12 @@ error: environment 'broken' - invalid JSON in broken.json: key must be a string 
 
 === dotenv file parsed ===
 ok: {"API_URL":"https://api.example.com","TOKEN":"env-token","GREETING":"hello world","RAW":"keep $env.NOT_EXPANDED literal","FEATURE":"true"}
+
+=== object entry reads its file ===
+ok: {"API_URL":"https://dev.example.com","FEATURE":false}
+
+=== entry without a file is empty ===
+ok: {}
 
 === no environments block returns empty ===
 ok: {}

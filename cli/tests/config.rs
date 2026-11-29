@@ -163,6 +163,8 @@ fn resolve_environment_from_files() {
     let config = json!({ "environments": {
         "dev": "dev.json", "prod": "prod.json", "default": "dev.json", "nested": "nested.json",
         "array": "array.json", "broken": "broken.json", "missingFile": "nope.json", "dotenv": "prod.env",
+        "described": { "file": "dev.json", "description": "the dev values" },
+        "noFile": { "description": "no values" },
     }});
     let run = |label: &str,
                config: &Value,
@@ -247,6 +249,20 @@ fn resolve_environment_from_files() {
             Some("dotenv"),
             None,
             Some("env-token"),
+        ),
+        run(
+            "object entry reads its file",
+            &config,
+            Some("described"),
+            None,
+            None,
+        ),
+        run(
+            "entry without a file is empty",
+            &config,
+            Some("noFile"),
+            None,
+            None,
         ),
         run(
             "no environments block returns empty",
@@ -397,6 +413,64 @@ fn build_and_start_with_environments() {
     assert_snapshot(
         "env-start-injected",
         &format!("{}\n", section("injected env", &env_line(&html))),
+    );
+}
+
+#[test]
+fn start_lists_the_environments() {
+    let dir = TempDir::new();
+    write(
+        &dir.join("index.html"),
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n<title>modes</title>\n</head>\n<body></body>\n</html>\n",
+    );
+    write(&dir.join("env/app.json"), r#"{ "APP": true }"#);
+    write(
+        &dir.join("env/staging.json"),
+        r#"{ "API_URL": "https://staging.example.com" }"#,
+    );
+    write_config(
+        &dir,
+        &json!({ "environments": {
+            "default": { "description": "the landing page" },
+            "app": { "file": "env/app.json", "description": "the game" },
+            "staging": "env/staging.json",
+        }}),
+    );
+    let run = |args: &[&str]| {
+        let display = format!("imp {}", args.join(" "));
+        mask(
+            &transcript(&display, &run_imp_with(args, &dir.path, &[])),
+            &dir,
+        )
+    };
+    let banner = |args: &[&str]| {
+        let server = start_dev(&dir.path, args);
+        let banner =
+            mask(&normalize(&server.banner), &dir).replace(&format!(":{}", server.port), ":<port>");
+        section(
+            format!("banner of imp start {}", args.join(" ")).trim_end(),
+            &banner,
+        )
+    };
+    let listing = [
+        run(&["start", "--list"]),
+        run(&["start", "--list", "--json"]),
+        run(&["start", "--env"]),
+        banner(&[]),
+        banner(&["--env", "app"]),
+    ];
+    assert_snapshot("start-list", &listing.join("\n"));
+
+    write_config(&dir, &json!({}));
+    let without = [run(&["start", "--list"]), banner(&[])];
+    write_config(
+        &dir,
+        &json!({ "environments": { "app": { "fil": "env/app.json" } } }),
+    );
+    let invalid = run(&["start", "--list"]);
+    assert_snapshot(
+        "start-list-without-environments",
+        &format!("{}\n{invalid}", without.join("\n")),
     );
 }
 
