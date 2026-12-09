@@ -386,11 +386,11 @@ down, so the content gets the whole screen, and it slides back on the first scro
 of the content, and when a keyboard user tabs into it. The column becomes a bottom
 bar, where a thumb can reach it. A tap on a row with children opens them in a sheet above the bar.
 The title of that sheet is a link to the page of the row itself, when the row has one. The sections,
-the tenant switcher and the `sidebarExtras` move into the drawer of the hamburger, and the
-`navbarExtras` stay in the top bar. imp drops nothing. A screen reader names the
+the tenant switcher and the `sidebarExtras` move into the drawer of the hamburger, the footer
+moves to the foot of the drawer, and the `navbarExtras` stay in the top bar. imp drops nothing. A screen reader names the
 hamburger and its drawer "Menu". When the bottom bar holds every section, the drawer has no
 navigation region, so the reader does not find an empty one. When the drawer then has no tenant
-switcher and no `sidebarExtras`, it holds only the logo, so the bar shows no hamburger. A block
+switcher, no `sidebarExtras` and no footer, it holds only the logo, so the bar shows no hamburger. A block
 whose `when` state is false counts as no content. The drawer is as tall as its content,
 up to the height of the screen, so a drawer with only a few rows leaves no empty panel. On a desktop
 the column collapses to an icon rail when every row has an icon.
@@ -405,7 +405,9 @@ bar, the column and the trail never move. See **[Routing](routing.md#screen-tran
 copyright, and `items` for the end side. An item is a node of the application map, which becomes a
 link with the label of its nav row, a `{ node, label }` or `{ href, label }` link, or any component,
 such as a `bugReport` link. The footer ends the content area: on a short page it sits at the bottom
-of the screen, and on a long one it follows the content. It shows under the sign-in screen too.
+of the screen, and on a long one it follows the content. On a phone it moves to the foot of the
+drawer, its links stacked over the note, so the content keeps the whole screen; following one of
+its links closes the drawer. It shows under the sign-in screen too, on every width.
 
 ```js
 shell(

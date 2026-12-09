@@ -382,7 +382,8 @@ Rules an agent gets wrong:
 - **Below `48rem` the frame changes.** The top bar becomes a hamburger and a two-line title, which
   is the last two crumbs. The sidebar becomes the bottom bar, capped at
   `--imp-shell-bottom-bar-items`, with a **More** bottom sheet and flattened groups. The sections,
-  `tenantSelector` and `sidebarExtras` move into the drawer, and `navbarExtras` stay in the bar. The trail strip hides. When the current
+  `tenantSelector` and `sidebarExtras` move into the drawer, the `footer` moves to the foot of the
+  drawer, stacked, and `navbarExtras` stay in the bar. The trail strip hides. When the current
   section has no sidebar, the bottom bar carries the **sections**, and the drawer holds the chrome
   only.
 - **There is no aside region.** Every region of the frame has a phone form, and a side column has

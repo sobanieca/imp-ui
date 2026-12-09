@@ -254,11 +254,12 @@ Rules an agent gets wrong:
   the top bar becomes a hamburger and a two-line title (the `logo` on a top-level page, where it
   stays while the drawer is open and the drawer head reads "Menu"), the sidebar becomes the bottom bar capped at
   `--imp-shell-bottom-bar-items` rows with a **More** sheet, and the sections, `tenantSelector` and
-  `sidebarExtras` move into the drawer, while `navbarExtras` stay in the bar. The top bar slides away while the content scrolls down, and back on a scroll up,
+  `sidebarExtras` move into the drawer, the `footer` moves to the foot of the drawer, stacked,
+  while `navbarExtras` stay in the bar. The top bar slides away while the content scrolls down, and back on a scroll up,
   at the top of the content, or when a control in it takes focus. Do not write a scroll listener
   for it. The trail strip hides, and the title carries the crumbs. The
   hamburger and the drawer are named "Menu" (`imp.shell.menu`). When the bottom bar holds every
-  section, the drawer has no `<nav>`. A drawer with no sections, no `tenantSelector` and no `sidebarExtras`
+  section, the drawer has no `<nav>`. A drawer with no sections, no `tenantSelector`, no `sidebarExtras` and no `footer`
   holds only the logo, so the phone bar shows no hamburger. A block whose `when` state is falsy counts
   as no content. The drawer is as tall as its content, up to the full height,
   and its nav scrolls when it does not fit.
@@ -308,11 +309,14 @@ shell(
 | `{ href, label }`  | a `link` to any address; one outside the app opens as a plain one |
 | text, DOM, a state | as it is: a `bugReport`, a `themeSelect`, any component of yours  |
 
-- **The footer is part of the content area, not a fixed bar.** It is the last thing in the main
+- **On a desktop the footer is part of the content area, not a fixed bar.** It is the last thing in the main
   region. On a short page it sits at the bottom of the screen; on a long one it follows the content
-  and scrolls with it. On a phone it stays above the bottom bar.
+  and scrolls with it.
+- **On a phone the footer is the foot of the drawer**, its items stacked over the note. Following a
+  link in it closes the drawer. A frame with no top bar (no `map`, no `sidebar`, no chrome) has no
+  drawer, so there its footer stays at the end of the content.
 - **It shows on the sign-in screen too**, under the form, so the legal links are there before
-  someone signs in. Pass the footer only when every page should show it.
+  someone signs in, on every width. Pass the footer only when every page should show it.
 - **A node under a param cannot be a footer link.** It has no address without the value. imp warns
   and skips it. Pass `{ href, label }` built from `app.node.href({ ... })` instead.
 - **A node label follows the language**, as the nav does. A `label` that you pass is already
