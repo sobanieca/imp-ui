@@ -348,6 +348,7 @@ async function runSpec() {
         registry,
         format: run.clip.format,
         log: (text) => out(dim(text)),
+        warn: (text) => out(yellow(text)),
       })
     }
     await importTests()

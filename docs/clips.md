@@ -147,5 +147,12 @@ call wins.
 lower bitrate until the file fits. A GIF has no bitrate, so the test fails when a GIF is too large.
 Record fewer seconds, or a smaller `clip`.
 
+A small budget costs quality. Below about 0.04 bits per pixel of each frame, the encoder runs out of
+bits: flat colours turn to blocks and bands, and small details blur away. A clip of 576 × 768 at 30
+fps needs about 530 kbps, or 66 kB a second. When the bitrate of a clip ends up below that, from
+`maxBytes` or from `bitrate`, imp still writes the file and prints a warning with the `maxBytes` or
+`bitrate` that keeps it sharp. To fit a small budget without the blur, record fewer seconds, a
+smaller `clip`, a smaller `deviceScaleFactor` or a lower `fps`.
+
 An MP4 file is an H.264 video, which every current browser plays. The browser under test encodes
 the video, so you install nothing for it.

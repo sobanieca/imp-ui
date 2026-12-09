@@ -61,7 +61,10 @@ app, opens a page, and runs the file with the e2e runner. Each test gets `record
   muxer as an MP4 recording of a spec. With `maxBytes`, imp writes the file only when it fits. For
   an MP4, the runner encodes the frames again at a lower bitrate until the file fits. The H.264
   encoder of Chrome has no constant-quality mode through WebCodecs, so the bitrate is the only
-  control. A GIF has no bitrate, so a GIF over `maxBytes` fails the test. The GIF encoder of the imp
+  control. Below 0.04 bits per pixel per frame that encoder sits at its coarsest quantizer on most
+  frames, and a clip that fits looks blocky and blurred, so the runner writes it with a warning that
+  names the `maxBytes` or `bitrate` that keeps it sharp. A GIF has no bitrate, so a GIF over
+  `maxBytes` fails the test. The GIF encoder of the imp
   process encodes a GIF.
 - **At the end of the test, the page gets its real clock again.** The clip stops in the cleanup of
   the test. Due timers and frame callbacks move to the real timers, and paused animations play

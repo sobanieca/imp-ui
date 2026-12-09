@@ -40,6 +40,19 @@ test('too large', async ({ record }) => {
 })
 ";
 
+const LOW_BITRATE_CLIP: &str = "import { test } from 'imp/test'
+
+test('by bitrate', async ({ record }) => {
+  const clip = await record({ fps: 10, viewport: { width: 320, height: 240 }, bitrate: 5000 })
+  await clip.play(2)
+})
+
+test('by maxBytes', async ({ record }) => {
+  const clip = await record({ fps: 10, viewport: { width: 320, height: 240 }, maxBytes: 6000 })
+  await clip.play(2)
+})
+";
+
 fn read(path: std::path::PathBuf) -> Vec<u8> {
     std::fs::read(path).unwrap_or_default()
 }
@@ -91,6 +104,7 @@ fn clip_records_into_the_video_folder() {
             && result
                 .stdout
                 .contains("clip: .imp/clips/late-records-the-late-note.mp4")
+            && !result.stdout.contains("warning")
             && is_mp4(&mp4)
             && jpg.starts_with(&[0xff, 0xd8]),
         format!(
@@ -153,6 +167,31 @@ fn clip_over_max_bytes_fails_and_writes_nothing() {
             && !dir.join(".imp/clips/tiny.gif").exists(),
         format!(
             "a clip over maxBytes must fail and write no file:\n{}\n{}",
+            result.stdout, result.stderr
+        ),
+    );
+}
+
+#[test]
+fn clip_warns_when_the_bitrate_is_too_low() {
+    if !has_browser() {
+        return;
+    }
+    let dir = TempDir::new();
+    copy_directory(&fixture("test-e2e"), &dir.path);
+    write(&dir.join("low.clip.js"), LOW_BITRATE_CLIP);
+    let result = run_imp(&["clip", "low.clip.js"], &dir.path);
+    check(
+        result.code == 0
+            && is_mp4(&read(dir.join(".imp/clips/low-by-bitrate.mp4")))
+            && is_mp4(&read(dir.join(".imp/clips/low-by-maxBytes.mp4")))
+            && result.stdout.contains(
+                "warning: .imp/clips/low-by-bitrate.mp4 is encoded at 5 kbps (0.007 bits per pixel), too low for 320x240 at 10 fps",
+            )
+            && result.stdout.contains("raise bitrate to at least 30720")
+            && result.stdout.contains("raise maxBytes to about 7680"),
+        format!(
+            "a clip below the lowest clear bitrate must be written with a warning:\n{}\n{}",
             result.stdout, result.stderr
         ),
     );

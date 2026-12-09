@@ -10,6 +10,10 @@ const AVC_LEVELS = [
 ]
 
 const BITS_PER_PIXEL = 0.1
+// Below this, the H.264 encoder of Chrome runs out of bits: most frames hit its coarsest quantizer,
+// and flat colours turn to blocks and bands. Twice the rate is sharp; this is the lowest rate that
+// still looks clean.
+const MIN_BITS_PER_PIXEL = 0.04
 const KEYFRAME_SECONDS = 5
 const QUEUE_LIMIT = 8
 
@@ -24,6 +28,12 @@ const evenSize = (value) => Math.max(2, Math.floor(value / 2) * 2)
 
 export const defaultBitrate = (width, height, fps) =>
   Math.round(evenSize(width) * evenSize(height) * fps * BITS_PER_PIXEL)
+
+export const bitsPerPixel = (bitrate, width, height, fps) => bitrate / (width * height * fps)
+
+// The bitrate below which a video of this size looks blocky and blurred.
+export const lowestClearBitrate = (width, height, fps) =>
+  Math.ceil(evenSize(width) * evenSize(height) * fps * MIN_BITS_PER_PIXEL)
 
 export async function frameSize(blob) {
   const bitmap = await createImageBitmap(blob)

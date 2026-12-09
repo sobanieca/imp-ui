@@ -1,5 +1,11 @@
 import { installRecordClock } from './record-clock.js'
-import { defaultBitrate, encodeMp4, frameSize } from './video-encoder.js'
+import {
+  bitsPerPixel,
+  defaultBitrate,
+  encodeMp4,
+  frameSize,
+  lowestClearBitrate,
+} from './video-encoder.js'
 
 const CLOCK_KEY = 'imp.record.clock'
 const DEFAULT_FPS = 30
@@ -35,6 +41,7 @@ async function saved(response) {
 }
 
 const kilobytes = (bytes) => `${Math.round(bytes / 100) / 10} kB`
+const kbps = (bitrate) => `${Math.round(bitrate / 1000)} kbps`
 
 const stillSeconds = (value) => {
   if (typeof value !== 'number' || !(value >= 0)) {
@@ -43,7 +50,7 @@ const stillSeconds = (value) => {
   return value
 }
 
-export function createRecorder({ page, post, registry, format, log }) {
+export function createRecorder({ page, post, registry, format, log, warn }) {
   return async function record(options = {}) {
     const test = registry.current
     if (!test) throw new Error('record() runs inside a test')
@@ -94,6 +101,20 @@ export function createRecorder({ page, post, registry, format, log }) {
         duration: Math.round(1_000_000 / fps),
       }))
 
+    // A bitrate that is too low for the size of the video gives a file that fits but looks blocky
+    // and blurred. The clip is still written; the warning says what to change.
+    const lowBitrate = (path, rate, { width, height, seconds }) => {
+      const lowest = lowestClearBitrate(width, height, fps)
+      if (rate >= lowest) return undefined
+      const perPixel = Math.round(bitsPerPixel(rate, width, height, fps) * 1000) / 1000
+      const cause = bitrate !== undefined && rate === bitrate ? 'bitrate' : 'maxBytes'
+      const fix =
+        cause === 'bitrate'
+          ? `raise bitrate to at least ${lowest}`
+          : `raise maxBytes to about ${Math.ceil((lowest * seconds) / 8)}`
+      return `  warning: ${path} is encoded at ${kbps(rate)} (${perPixel} bits per pixel), too low for ${width}x${height} at ${fps} fps - the video looks blocky and blurred. To keep it sharp, ${fix}, or record fewer seconds, a smaller clip, a smaller deviceScaleFactor or a lower fps.`
+    }
+
     const writeMp4 = async () => {
       const timed = timedFrames()
       const seconds = frames.length / fps
@@ -103,7 +124,9 @@ export function createRecorder({ page, post, registry, format, log }) {
       for (let attempt = 1; ; attempt++) {
         const encoded = await encodeMp4(timed, { fps, bitrate: rate })
         const result = await saved(await post('/@imp/clip', { test: name, maxBytes, ...encoded }))
-        if (result.written) return result
+        if (result.written) {
+          return { ...result, warning: lowBitrate(result.path, rate, { width, height, seconds }) }
+        }
         if (attempt === MAX_SIZE_ATTEMPTS) {
           throw new Error(
             `the clip ${result.path} does not fit maxBytes ${maxBytes} - the smallest file has ${result.bytes} bytes; record fewer seconds or a smaller clip`,
@@ -156,6 +179,7 @@ export function createRecorder({ page, post, registry, format, log }) {
         throw new Error('the clip has no frames - call clip.play() or clip.until()')
       const result = format === 'gif' ? await writeGif() : await writeMp4()
       log(`  clip: ${result.path} (${kilobytes(result.bytes)}, ${frames.length} frames)`)
+      if (result.warning) warn(result.warning)
       if (still !== undefined) await writeStill()
     }
 

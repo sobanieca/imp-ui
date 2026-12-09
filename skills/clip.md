@@ -52,6 +52,9 @@ test('gameplay', async ({ page, record }) => {
 - **The clip file does not name the output.** imp writes `<dir>/<name>.<format>` when the test
   passes. `<name>` is the file name without `.clip.js`. When the file has more than one test, it is
   `<name>-<test name>`. A failed test writes nothing.
+- **A small `maxBytes` blurs an MP4.** Below 0.04 bits per pixel per frame (about 530 kbps for 576 x
+  768 at 30 fps) the video turns blocky; imp writes it and prints `warning: ... too low for`. Size
+  `maxBytes` from that floor, or cut seconds, the `clip`, the `deviceScaleFactor` or the `fps`.
 - **`record()` runs once per test.** Put each clip in a test of its own.
 - The default timeout of a clip test is 10 minutes, not 30 s. `test(name, fn, { timeout })` changes it.
 - **A wait that polls on time hangs.** To wait without frames, loop `page.evaluate(test)` and
