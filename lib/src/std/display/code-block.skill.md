@@ -58,7 +58,7 @@ const install = `
 #!/usr/bin/env bash
 set -euo pipefail
 
-curl -fsSL https://imp.dev/install.sh | bash
+curl -fsSL https://imp-ui.com/install.sh | bash
 imp --version
 `
 
