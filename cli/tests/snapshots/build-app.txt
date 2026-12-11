@@ -60,7 +60,7 @@ code. Every script imp emitted points back here.
 
 The imp library bundled into this build
 
-imp@0.1.11 - MIT
+imp@0.1.12 - MIT
 
 MIT License
 
