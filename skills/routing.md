@@ -433,6 +433,12 @@ nothing. The base path does not apply under hash routing.
 A deep link needs the host to serve your entry HTML for an unknown path. Use `try_files` in nginx, a
 `_redirects` file, a copy named `404.html`, or the equivalent on your host. Keep `/chunks/` out of
 that fallback: a missing chunk must get a `404`. `imp start` already does this in development.
+The fallback must answer a request with no browser headers too: a link checker, a crawler and the
+review of an app store send no `Sec-Fetch-Mode: navigate`. On Cloudflare, with a Worker,
+`"not_found_handling": "single-page-application"` serves the page only to a browser navigation, so
+the Worker must serve it: `env.ASSETS.fetch(new URL('/', request.url))` for a GET of a path with no
+file extension outside `/chunks/`, and a `404` for anything else. Check with `curl -i <deep link>`:
+it must return `200`.
 
 When the chunk of an area does not download, imp fetches the page. If the page names a newer build,
 imp loads the current URL again, once per build. Otherwise the `error` of the router shows. The

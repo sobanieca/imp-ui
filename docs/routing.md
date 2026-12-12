@@ -1108,11 +1108,37 @@ is a single setting on whatever hosts the app, and every platform has it:
 | Vercel          | a `rewrites` rule in `vercel.json` from `/((?!chunks/).*)` to `/index.html`                      |
 | S3 + CloudFront | a CloudFront Function that sends a path with no file extension to `/index.html`                  |
 | GitHub Pages    | add a `404.html` that is a copy of your `index.html`                                             |
+| Cloudflare      | a Worker with an `ASSETS` binding that sends a path with no file extension to `/`, see below     |
 
 Keep `/chunks/` out of the fallback. A missing file there must get a `404`, never the entry HTML,
 see [Deep links](deploy.md#deep-links). So do not use the error document of S3 or an error page of
 CloudFront for the fallback. They answer a missing chunk with the page too. GitHub Pages sends its
 `404.html` with the status `404`, so a missing chunk is a `404` there as well.
+
+The fallback must answer every request, not only a browser that navigates. A link checker, a search
+engine and the review of an app store ask for your privacy policy with no browser headers, and must
+get the page too. On Cloudflare this needs a Worker. With static assets alone,
+`"not_found_handling": "single-page-application"` answers a missing chunk with the page. With a
+Worker, the same setting serves the page only to a request with `Sec-Fetch-Mode: navigate`, the
+header that a browser sends, and passes every other request to the Worker. So the Worker serves the
+page itself:
+
+```js
+export default {
+  fetch(request, env) {
+    const { pathname } = new URL(request.url)
+    const isPage = !pathname.split('/').pop().includes('.') && !pathname.startsWith('/chunks/')
+    if (isPage && (request.method === 'GET' || request.method === 'HEAD')) {
+      // '/' and not '/index.html', which the asset server redirects to '/'.
+      return env.ASSETS.fetch(new URL('/', request.url), { method: request.method })
+    }
+    return new Response('Not found', { status: 404 })
+  },
+}
+```
+
+Give the assets `"binding": "ASSETS"` in `wrangler.jsonc`. To check a host, ask for a deep link with
+`curl -i`, which sends no browser headers. It must return `200` and your entry HTML.
 
 In development you need none of this. `imp start` already serves your entry HTML for a navigation
 request to a path with no extension. A missing asset, such as a wrong `.js` path, still returns 404.

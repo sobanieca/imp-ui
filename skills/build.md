@@ -297,6 +297,11 @@ attribute.
 - **A deep link returns 404 in production** unless the host serves the entry HTML for an unknown
   path. imp emits portable files and does not control the host. See [routing](routing.md) for the
   setting of each host.
+- **The fallback must answer a request with no browser headers.** A link checker, a crawler and
+  the review of an app store send no `Sec-Fetch-Mode: navigate`. A Cloudflare Worker with
+  `"not_found_handling": "single-page-application"` serves the page only to a browser navigation,
+  and gives every other request to the Worker, which must serve the page itself. Check with
+  `curl -i <deep link>`: it must return `200`.
 - `--env` selects an environment, exactly as on `imp start`, see [config](config.md). A shell
   variable that is missing behind a `$env.` value stops the build. imp does not ship an app that is
   half configured.

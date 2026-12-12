@@ -31,6 +31,11 @@ A visit to `/todos/42`, or a refresh of it, asks your host for that path. The ho
 [Deployment: a deep link and a refresh](routing.md#deployment-a-deep-link-and-a-refresh) for the
 setting of each host.
 
+**The fallback must answer every request, not only a browser.** A link checker, a search engine and
+the review of an app store send no browser headers. A host that serves the page only to a browser
+navigation, as Cloudflare does when the site has a Worker, answers them with a `404`. Check a deep
+link with `curl -i`: it must return `200`.
+
 **The fallback must not cover `/chunks/`.** A request for a file under `/chunks/` that does not
 exist must get a `404`, never `index.html`. A browser can ask for a new chunk before the upload of
 that chunk is complete. When the host answers with `index.html` and the `immutable` header, the
@@ -147,6 +152,7 @@ logs of your server hold the message. See [Errors only](analytics.md#errors-only
 - Upload the whole output folder, `LICENSES.txt` included.
 - Keep the files of the previous build in `chunks/`.
 - Serve `index.html` for an unknown path, but a `404` for a missing file under `/chunks/`.
+- Check a deep link with `curl -i`. It must return `200` and the page, without browser headers.
 - Send `immutable` for a file under `/chunks/`, and `no-cache` for every other file.
 - Send the Content Security Policy with the page, and add the origins that your app loads from.
 - Register a sink for the `error` records before the first real user arrives.
