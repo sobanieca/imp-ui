@@ -886,7 +886,9 @@ loads. `notice` is a message banner inside the page.
 
 `toast()` draws popups in the corner, and `notify()` sends one from anywhere in your code. imp keeps
 every notification. The `notifications` bell in the frame opens a list of them, so a person who
-looked away can still read the message and answer its question:
+looked away can still read the message and answer its question. While the list holds a warning,
+the bell turns yellow, and while it holds an error, the bell turns red, so a problem stays in sight
+until the person dismisses it:
 
 ```js
 import { notify, toast } from 'imp/std/feedback'

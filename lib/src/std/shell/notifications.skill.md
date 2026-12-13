@@ -35,6 +35,10 @@ Rules an agent gets wrong:
   it in place, and the bell is not a live region. A `label` of your own replaces the whole name. Put
   the count in it yourself, from a state.
 - **The count tag is absent at zero**, and it shows `99+` above 99.
+- **The bell takes the colour of the worst listed entry.** A listed `error` tints the background of
+  the bell red (`color-danger`). A listed `warning` and no `error` tint it yellow (`color-warning`).
+  Read entries count too: the tint stays until `dismiss`, "Clear all" or the `ttl` removes the
+  entry. An entry with `ttl: 0` never tints it. There is no prop to turn it off.
 - **An entry with `ttl: 0` never reaches the list.** It is a plain toast, and it does not count.
 - **A row works as the popup does.** An action resolves the promise of `notify`, and the row then
   shows the label of the chosen action in place of the buttons. The link closes the drawer. The
