@@ -93,7 +93,7 @@ fn start_saves_a_review_under_imp_reviews() {
     let cleared = run_imp(&["review", "clear"], &dir.path);
     let after_clearing = run_imp(&["review"], &dir.path);
     let cleared_again = run_imp(&["review", "clear"], &dir.path);
-    let timestamp = Regex::new(r"[\d-]+T[\d:.-]+Z").unwrap();
+    let timestamp = Regex::new(r"[\d-]+T[\d:.-]+Z(-\d+)?").unwrap();
     let mask = |text: &str| {
         timestamp
             .replace_all(&normalize(text), "<timestamp>")
