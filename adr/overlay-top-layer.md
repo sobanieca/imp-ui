@@ -195,7 +195,14 @@ fact about the four current browsers:
   either side of its trigger takes the larger side and scrolls inside it. It never runs off the
   screen. The price is that a short panel under a trigger in the lower half of the screen opens
   upwards. Chrome 125, Firefox 148 and Safari 26 ship the property.
-- **`position-visibility: anchors-visible`** hides the panel when the trigger scrolls out of view.
+- **`position-visibility: anchor-visible`** hides the panel when the trigger scrolls out of view.
+  The CSSWG renamed the plural `anchors-visible` to it, and Chrome warns that the plural is
+  deprecated. Chrome 157, Firefox 162 and Safari 27 ship the singular keyword.
+- **A panel whose trigger is no button opens with `showPopover({ source })`.** `popovertarget`
+  works only on a button, and the light dismiss closes an `auto` popover on a press outside it and
+  outside its invoker. So the list of `comboBox` names its frame as the `source`: a press on the
+  input keeps the list open, and a press anywhere else closes it, also a tap on a phone that moves
+  no focus. Chrome 133, Firefox 144 and Safari 26 ship the option.
 - **`:not(:popover-open) { display: none }` hides a closed panel.** The rule of the user agent that
   does the same uses a selector of one class. A `display` that a component sets on its own panel
   would win against it, and the panel would paint at all times.
