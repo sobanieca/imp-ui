@@ -585,5 +585,5 @@ unchanged or structurally equal. It logs every subscription that attaches and de
 notification. See [Logging](logging.md).
 
 The log prints each value as it is. So keep a password, an API key or a token out of state. A form
-field with `secret: true` keeps its value out of the form state, and `onSubmit` still receives it.
+field of type `'secret'` keeps its value out of the form state, and `onSubmit` still receives it.
 See _Forms_ in [Standard components](std-components.md).

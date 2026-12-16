@@ -826,16 +826,15 @@ form(
 
 Every control takes the same binding props and labelling props:
 
-| Prop        | Values                         | Notes                                      |
-| ----------- | ------------------------------ | ------------------------------------------ |
-| `field`     | dot path, e.g. `'user.email'`  | Binds one path of the surrounding form     |
-| `value`     | a state, or a plain value      | Standalone use, when there is no form      |
-| `label`     | string, or a state holding one | A real `<label>`, rendered by the control  |
-| `ariaLabel` | string                         | Names it when there is no visible label    |
-| `help`      | string, or a state holding one | Hint under the control                     |
-| `required`  | boolean                        | Marks it and validates it is filled in     |
-| `disabled`  | boolean, or a state - **live** | Blocks interaction                         |
-| `secret`    | boolean                        | With `field`: the value never enters state |
+| Prop        | Values                         | Notes                                     |
+| ----------- | ------------------------------ | ----------------------------------------- |
+| `field`     | dot path, e.g. `'user.email'`  | Binds one path of the surrounding form    |
+| `value`     | a state, or a plain value      | Standalone use, when there is no form     |
+| `label`     | string, or a state holding one | A real `<label>`, rendered by the control |
+| `ariaLabel` | string                         | Names it when there is no visible label   |
+| `help`      | string, or a state holding one | Hint under the control                    |
+| `required`  | boolean                        | Marks it and validates it is filled in    |
+| `disabled`  | boolean, or a state - **live** | Blocks interaction                        |
 
 The validation props are `required`, `minLength`, `maxLength`, `min`, `max`, `pattern` and
 `validate`. `validate(value, { values })` returns a message, or `null` when the value is
@@ -844,28 +843,29 @@ live under `imp.form.*`. `validateAsync` returns a **promise** of a message or o
 blur and on submit only. A submit waits for it. A synchronous failure skips it. A rejected promise
 blocks the submit with `imp.form.checkFailed`.
 
-**A password, a key or a token takes `secret: true`.** The form keeps that value in a private store,
+**A password, a key or a token takes a `textField` of `type: 'secret'`.** The field masks it, with a
+reveal button. The form keeps that value in a private store,
 not in `imp.form`, so no state and no debug log line holds it. `onSubmit` gets it merged in at its
 path. A successful submit and `resetForm` empty the field.
 
-| Component         | What it binds                                    | Its own props                                                           |
-| ----------------- | ------------------------------------------------ | ----------------------------------------------------------------------- |
-| `form`            | Owns `imp.form`                                  | `initialValues`, `onSubmit`, `layout`, `gap`                            |
-| `textField`       | A string, a **number**, or a time `'HH:mm'`      | `type`, `rows`, `step`, `stepper`, `placeholder`, `readonly`            |
-| `select`          | One value from `options`                         | `options`, `placeholder`                                                |
-| `segmented`       | One value from `options`, or an array            | `options`, `multiple`, `size`, `block`                                  |
-| `comboBox`        | One value from `options`, an array, or free text | `options`, `multiple`, `custom`, `onSearch`, `minSearch`, `placeholder` |
-| `treeSelect`      | An array of values from a tree of `items`        | `items`, `placeholder`, `searchPlaceholder`                             |
-| `slider`          | A **number** in a range                          | `min`, `max`, `step`, `showValue`, `format`                             |
-| `colorPicker`     | A hex colour, `'#rrggbb'`                        | -                                                                       |
-| `fileUpload`      | An array of `{ id, name, size, type }`           | `multiple`, `accept`, `maxSize`, `onFiles`                              |
-| `imageUpload`     | A data URL of the cropped, resized picture       | `shape`, `aspect`, `maxWidth`, `maxHeight`, `compact`, `onImage`        |
-| `datePicker`      | A date, or a date with a time                    | `time`, `min`, `max`, `placeholder`                                     |
-| `dateRangePicker` | A range `{ start, end }`, or `{ preset }`        | `presets`, `time`, `min`, `max`, `placeholder`                          |
-| `emojiPicker`     | One emoji string, such as `'\u{1F680}'`          | `emojis`, `placeholder`                                                 |
-| `checkbox`        | A boolean                                        | -                                                                       |
-| `toggle`          | A boolean, drawn as a switch                     | -                                                                       |
-| `radioGroup`      | One value from `options`                         | `options`, `orientation`                                                |
+| Component         | What it binds                                    | Its own props                                                                  |
+| ----------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `form`            | Owns `imp.form`                                  | `initialValues`, `onSubmit`, `layout`, `gap`                                   |
+| `textField`       | A string, a **number**, or a time `'HH:mm'`      | `type`, `rows`, `step`, `stepper`, `placeholder`, `readonly`, `copy`, `reveal` |
+| `select`          | One value from `options`                         | `options`, `placeholder`                                                       |
+| `segmented`       | One value from `options`, or an array            | `options`, `multiple`, `size`, `block`                                         |
+| `comboBox`        | One value from `options`, an array, or free text | `options`, `multiple`, `custom`, `onSearch`, `minSearch`, `placeholder`        |
+| `treeSelect`      | An array of values from a tree of `items`        | `items`, `placeholder`, `searchPlaceholder`                                    |
+| `slider`          | A **number** in a range                          | `min`, `max`, `step`, `showValue`, `format`                                    |
+| `colorPicker`     | A hex colour, `'#rrggbb'`                        | -                                                                              |
+| `fileUpload`      | An array of `{ id, name, size, type }`           | `multiple`, `accept`, `maxSize`, `onFiles`                                     |
+| `imageUpload`     | A data URL of the cropped, resized picture       | `shape`, `aspect`, `maxWidth`, `maxHeight`, `compact`, `onImage`               |
+| `datePicker`      | A date, or a date with a time                    | `time`, `min`, `max`, `placeholder`                                            |
+| `dateRangePicker` | A range `{ start, end }`, or `{ preset }`        | `presets`, `time`, `min`, `max`, `placeholder`                                 |
+| `emojiPicker`     | One emoji string, such as `'\u{1F680}'`          | `emojis`, `placeholder`                                                        |
+| `checkbox`        | A boolean                                        | -                                                                              |
+| `toggle`          | A boolean, drawn as a switch                     | -                                                                              |
+| `radioGroup`      | One value from `options`                         | `options`, `orientation`                                                       |
 
 `button({ submit: true }, 'Save')` is the submit button. It spins while the form submits.
 `submitForm(source)` and `resetForm(source)` are the same actions as functions.
@@ -920,7 +920,7 @@ Rules an agent gets wrong:
   resolve a preset to dates. Pass the range that your app computed as `range` of the preset, to show
   it. Run `imp skill std/dateRangePicker`.
 - **`textField` is the only text input.** `type` is `'text'`, `'email'`, `'tel'`, `'url'`,
-  `'password'`, `'search'` or `'number'`. `rows` renders a `<textarea>`. Do not pass both.
+  `'secret'`, `'search'`, `'number'` or `'time'`. `rows` renders a `<textarea>`. Do not pass both.
 - **Type `'number'` commits a number.** An empty field commits `undefined`.
 - **imp hides an error until the person changes the field and leaves it, or tries to submit.** A Tab
   through an untouched field shows nothing. Do not add your own "show errors" flag.

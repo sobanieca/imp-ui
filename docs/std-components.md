@@ -665,23 +665,36 @@ const unsavedGuard = component('myapp-unsaved-guard', {
 
 Put the component inside the form, because the states of a form reach only its own subtree.
 
-**A secret stays out of the form state and out of the log.** Set `secret: true` on a field that
-holds a password, an API key or a token. Every control takes it. The form keeps that value in a
-private store of its own, not in the `imp.form` state. So no `get()` of a state returns it, and the
-debug log of imp never prints it. `onSubmit` gets the values with the secret merged in at its path:
+**A secret stays off the screen, out of the form state and out of the log.** Give a `textField`
+that holds a password, an API key or a token `type: 'secret'`. The field shows dots, and a "Show"
+button next to it shows the value until the next click. Set `reveal: false` to leave the button
+out. The form keeps the value in a private store of its own, not in the `imp.form` state. So no
+`get()` of a state returns it, and the debug log of imp never prints it. `onSubmit` gets the values
+with the secret merged in at its path:
 
 ```js
 form(
   { initialValues: { name: '' }, onSubmit: (values) => connect(values.name, values.key) },
   textField({ field: 'name', label: 'Name', required: true }),
-  textField({ field: 'key', label: 'Key', type: 'password', secret: true, required: true }),
+  textField({ field: 'key', label: 'Key', type: 'secret', required: true }),
   button({ variant: 'primary', events: { click: submitForm } }, 'Connect'),
 )
 ```
 
 A secret field validates like any other field, and a value in it makes the form dirty. It always
 starts empty, so do not put its value in `initialValues`. A successful submit and `resetForm` empty
-it. A failed submit keeps it, so the person can try again without typing it again.
+it. A failed submit keeps it, so the person can try again without typing it again. For a password,
+set `autocomplete` to `'current-password'` or `'new-password'`, so a password manager fills it.
+
+**A value to paste elsewhere gets a copy button.** Set `copy: true` on a `textField`, and a copy
+button joins the end of the control, in line with the input. A read-only field with `copy` shows a
+setting that the person pastes into another app, such as a URL or a key. A secret stays masked, and
+the copy button still copies it:
+
+```js
+textField({ value: issuer, label: 'Issuer', readonly: true, copy: true })
+textField({ value: apiKey, label: 'API key', type: 'secret', readonly: true, copy: true })
+```
 
 **`resetForm` puts the clean state back.** A call to `resetForm` inside `onSubmit` wins over the
 save. So a form that adds a record and clears itself for the next one is clean after the save. Pass

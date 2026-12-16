@@ -1,4 +1,4 @@
-# textField - the one text input: text, email, password, search, number, time, or multi-line
+# textField - the one text input: text, email, secret, search, number, time, or multi-line
 
 ```js
 import { textField } from 'imp/std/inputs'
@@ -19,17 +19,18 @@ The call shape is `textField(props?)`. It takes no children.
 | `help`      | string, or a state holding one             | Hint under the control                       |
 | `required`  | boolean                                    | Marks it and validates that it is filled in  |
 | `disabled`  | boolean, or a state holding one - **live** | Blocks interaction                           |
-| `secret`    | boolean                                    | With `field`: keeps the value out of state   |
 
-| Prop           | Values                                                                                | Default  | Notes                                           |
-| -------------- | ------------------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
-| `type`         | `'text'`, `'email'`, `'tel'`, `'url'`, `'password'`, `'search'`, `'number'`, `'time'` | `'text'` | The `type` of the `<input>`                     |
-| `rows`         | number                                                                                | -        | Renders a `<textarea>` with that many lines     |
-| `step`         | number                                                                                | -        | Type `'number'` only. The step of the spinner   |
-| `stepper`      | boolean                                                                               | `false`  | Type `'number'` only. A minus and a plus button |
-| `placeholder`  | string                                                                                | -        | Shown while the control is empty                |
-| `readonly`     | boolean                                                                               | `false`  | The value shows, and the person cannot edit it  |
-| `autocomplete` | string                                                                                | -        | The autofill hint, such as `'new-password'`     |
+| Prop           | Values                                                                              | Default  | Notes                                           |
+| -------------- | ----------------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
+| `type`         | `'text'`, `'email'`, `'tel'`, `'url'`, `'secret'`, `'search'`, `'number'`, `'time'` | `'text'` | The kind of value, see the rules below          |
+| `rows`         | number                                                                              | -        | Renders a `<textarea>` with that many lines     |
+| `step`         | number                                                                              | -        | Type `'number'` only. The step of the spinner   |
+| `stepper`      | boolean                                                                             | `false`  | Type `'number'` only. A minus and a plus button |
+| `placeholder`  | string                                                                              | -        | Shown while the control is empty                |
+| `readonly`     | boolean                                                                             | `false`  | The value shows, and the person cannot edit it  |
+| `autocomplete` | string                                                                              | -        | The autofill hint, such as `'new-password'`     |
+| `copy`         | boolean                                                                             | `false`  | A copy button joined to the end of the control  |
+| `reveal`       | boolean                                                                             | `true`   | Type `'secret'` only. The button that shows it  |
 
 The validation props are `required`, `minLength`, `maxLength`, `min`, `max`, `pattern`, which is a
 RegExp, and `validate`. `validate` is a function. It returns a message string, or `null` when the
@@ -52,7 +53,7 @@ Rules an agent gets wrong:
 - **Pass the state itself to `disabled`, not `disabled.get()`.**
 - imp warns about an unknown prop at mount. It warns about a value outside the list, and falls back
   to the default.
-- **This is the only text input.** imp has no separate component for a password, a search, a number
+- **This is the only text input.** imp has no separate component for a secret, a search, a number
   or a multi-line text. Set `type`, or set `rows`.
 - **`rows` makes the field multi-line, and `type` makes it something else. Do not pass both.** imp
   warns, ignores `type`, and renders the `<textarea>`.
@@ -70,13 +71,21 @@ Rules an agent gets wrong:
 - **A multi-line field resizes vertically only.** So a long note never breaks the column width.
 - **`type` sets the keyboard and the autofill of the browser. It does not validate.**
   `type: 'email'` does not check the address. Add `pattern` or `validate` for that.
-- **A password, an API key or a token needs `secret: true` as well as `type: 'password'`.** `type`
-  only hides the characters on the screen. `secret` keeps the value out of the `imp.form` state and
-  out of every debug log line. `onSubmit` still gets the value at its path. The field empties after
-  a successful submit and after `resetForm`. It ignores its path in `initialValues`. `secret` works
-  with `field` only. With `value`, imp warns, and the value stays in your state.
-- **Type `'password'` has no reveal button.** Set `autocomplete` to `'current-password'` or
-  `'new-password'`, so a password manager fills the right value.
+- **A password, an API key or a token takes `type: 'secret'`.** The field masks the value, and a
+  "Show" toggle button joined to it shows the value until the next click. Set `reveal: false` to
+  leave the button out. On another type, imp warns about `reveal` and ignores it.
+- **Type `'secret'` keeps the value out of the `imp.form` state** and out of every debug log line.
+  `onSubmit` still gets the value at its path. The field empties after a successful submit and
+  after `resetForm`. It ignores its path in `initialValues`. With `value` instead of `field`, the
+  value stays in the state that you pass, and the field only masks it.
+- **Set `autocomplete` on a password field**, to `'current-password'` or `'new-password'`, so a
+  password manager fills the right value.
+- **`copy: true` joins a copy button to the end of the control.** It copies the current value, also
+  a masked one. On a multi-line field the button stands beside the text area, at the top. Use it
+  for a value that the person pastes elsewhere, such as a URL or a key. Do not put a `copyButton`
+  next to the field yourself: it cannot line up with the input across the shadow boundary.
+- **The button words come from `t()`.** The reveal button reads `imp.form.reveal`. The copy button
+  reads `imp.copy.copy` and `imp.copy.copied`.
 - **The control commits on every keystroke**, so the form state is always current. imp updates the
   input in place, so the caret never jumps.
 
@@ -84,8 +93,15 @@ Rules an agent gets wrong:
 textField({ field: 'name', label: 'Full name', required: true })
 textField({ field: 'user.email', label: 'Email', type: 'email', help: 'We never share it' })
 textField({ field: 'code', label: 'Code', minLength: 6, maxLength: 6 })
-textField({ field: 'password', label: 'Password', type: 'password', secret: true })
-textField({ field: 'apiKey', label: 'API key', type: 'password', secret: true, required: true })
+textField({
+  field: 'password',
+  label: 'Password',
+  type: 'secret',
+  autocomplete: 'current-password',
+})
+textField({ field: 'apiKey', label: 'API key', type: 'secret', required: true })
+textField({ value: issuerUrl, label: 'Issuer', readonly: true, copy: true })
+textField({ value: apiKey, label: 'API key', type: 'secret', readonly: true, copy: true })
 textField({ value: query, ariaLabel: 'Search invoices', type: 'search', placeholder: 'Search' })
 textField({ field: 'seats', label: 'Seats', type: 'number', min: 1, max: 50, step: 1 })
 textField({ value: zoom, ariaLabel: 'Zoom', type: 'number', stepper: true, step: 25 })

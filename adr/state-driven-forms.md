@@ -100,7 +100,7 @@ added to the kernel.
   fields carry the message. A change of a field runs its own validation, which replaces the server
   message. The next submit removes every server message first, so a message on a path with no
   control cannot block the form for good.
-- **A secret is the one value that is not state.** A field with `secret: true` writes to a private
+- **A secret is the one value that is not state.** A `textField` of type `'secret'` writes to a private
   store of its form, and not to `imp.form`. The debug log prints every value that a state reads,
   sets and initializes. So a password or a key in `imp.form` would show in the console of every
   developer who traces the app. A redaction inside the logger would have to know which path of which

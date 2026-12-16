@@ -136,7 +136,7 @@ const teamPeople = component('myapp-team-people', {
 - **`resetForm(source, values)` sets a new clean state.** Use it when data arrives after the mount,
   or to mark a save that happened outside `onSubmit`.
 - A `resetForm` does not ask first. Add your own confirmation when the loss of the edits matters.
-- **A field with `secret: true` keeps its value out of `imp.form`.** The form holds it in a private
+- **A `textField` of type `'secret'` keeps its value out of `imp.form`.** The form holds it in a private
   store, so no state and no debug log line contains it. `onSubmit` gets the values with the secret
   merged in at its path. The secret counts for `imp.form.dirty`. A successful submit and `resetForm`
   empty it. A failed submit keeps it. A secret field ignores its path in `initialValues`, and imp
@@ -161,7 +161,7 @@ Rules an agent gets wrong:
   `new FormError(t('...'), { cause })`. To show the sentence of your API, pass
   `errorMessage: (error) => error.body?.error`. Any other error shows only the generic message,
   because its text is not written for a person.
-- **Never read a password, a key or a token from `imp.form`.** Set `secret: true` on its field and
+- **Never read a password, a key or a token from `imp.form`.** Give its `textField` `type: 'secret'` and
   read it from the argument of `onSubmit`. A plain field puts the value in a state, and the debug
   log prints every state value.
 - **Use one form per `initialValues`.** Two forms on a page each own their own `imp.form`, and imp

@@ -62,7 +62,7 @@ Set the level to `debug` to find why a binding updates too often, or does not up
   move.
 
 **The debug log prints every state value as it is.** So never put a password, a key or a token in a
-state. In a form, set `secret: true` on its field. The form keeps the value out of `imp.form`, and
+state. In a form, give its `textField` `type: 'secret'`. The form keeps the value out of `imp.form`, and
 no log line contains it. See [std](std.md).
 
 Everything at `warn` and `error` shows at the default level. This covers invalid state values,
