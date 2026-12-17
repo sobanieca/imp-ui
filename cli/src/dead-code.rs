@@ -146,6 +146,15 @@ impl<'a> Visit<'a> for Collector<'_> {
         oxc::ast_visit::walk::walk_export_default_declaration(self, declaration);
     }
 
+    fn visit_new_expression(&mut self, expression: &NewExpression<'a>) {
+        if let Some(literal) = crate::worker_url::worker_url(expression) {
+            self.record
+                .imports
+                .push((literal.value.display().to_string(), Names::Some(Vec::new())));
+        }
+        oxc::ast_visit::walk::walk_new_expression(self, expression);
+    }
+
     fn visit_import_expression(&mut self, expression: &ImportExpression<'a>) {
         match &expression.source {
             Expression::StringLiteral(literal) => self

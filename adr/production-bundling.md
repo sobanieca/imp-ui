@@ -44,6 +44,19 @@ server, offline. The imp plugin resolves a specifier before the bundler does:
   the hash by its path inside the project, and a library module by its path inside the binary. The
   same sources give the same names and the same bytes in any folder, and from a binary at any path.
   A test builds one project in two folders and compares the output.
+- **A Web Worker is an entry of its own.** `new Worker(new URL('./work.js', import.meta.url))`, and
+  the same for `SharedWorker`, is the one shape that names the module of a worker statically. It
+  works unchanged in the dev server, where the browser resolves the URL against the source. The
+  build finds it in the syntax tree, emits the module as an entry chunk under `chunks/`, and
+  rewrites the literal to that file, like an imported asset. A module worker imports the chunks that
+  it shares with the page. The hash of the page chunk follows the hash of the worker chunk, because
+  the name of the worker is part of its code. The dead-code check of `imp lint` follows the same
+  shape, see `project-wide-dead-code.md`. Any other shape is left alone: imp does not guess a
+  computed URL. A worker does not see the import map of the page, so under `imp start` a bare
+  specifier (`imp`, a dependency alias) fails in worker code, while the build resolves it. The build
+  records every import that it resolves, walks the graph from each worker module, and stops on a
+  bare specifier. The message names the file and the chain from the worker. So what works in the
+  build also works in development.
 - **A script cannot import CSS.** A component holds its styles in its shadow root, see
   `shadow-dom-isolation.md`, and a page links a stylesheet from `public/`. A CSS import in a script
   would work in the build and fail in the dev server, where the browser rejects a stylesheet as a

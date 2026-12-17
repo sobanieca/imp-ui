@@ -836,6 +836,17 @@ the module scripts of the page. It bundles each one into minified, self-containe
   several entry points share once, instead of a copy in each bundle. imp writes a chunk only when an
   entry can reach it. So a lazy import inside code that the build drops, such as the world data of a
   `map` that you never render, adds no file to the output.
+- **A Web Worker is bundled too.** Start it with
+  `new Worker(new URL('./work.js', import.meta.url), { type: 'module' })`, or the same for a
+  `SharedWorker`, with a relative string literal. imp bundles the worker module as an entry of its
+  own, into `chunks/work-<hash>.js`, and rewrites the literal to that file. Code that the page and
+  the worker both import goes into a shared chunk, which a module worker imports. `imp lint` follows
+  the same URL, so the worker module is not dead code. imp recognizes only this shape: a worker
+  started from a path such as `'/src/work.js'`, or from a computed URL, loads a file that the build
+  never writes. Under `imp start` the browser loads the source as it is, and a worker does not see
+  the import map of the page. So a worker module imports only relative modules, not `imp` or a
+  dependency alias. `imp build` stops when a module that a worker reaches has such an import, and
+  names the file and the chain of imports from the worker.
 - **You ship only the imp that you use.** imp drops unused code from the bundle. That applies to imp
   itself as much as to your own modules. A page that never touches state, theming, translations or
   the router carries none of them. An import of one standard component does not bring the other

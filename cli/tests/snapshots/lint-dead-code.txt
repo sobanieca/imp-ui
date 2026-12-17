@@ -15,4 +15,4 @@ error[imp/unused-export]: 'stale' is exported by src/util/format.js but nothing 
  --> src/util/format.js:3:14
 
 Found 3 problems
-Checked 8 files
+Checked 9 files

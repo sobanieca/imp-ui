@@ -55,6 +55,10 @@ imp follows a dynamic `import()` as far as it can read the specifier, and no fur
   ways out, which are a folder in the template, and the targets in `publicExports`. The other two
   checks then run as if the call loaded nothing.
 
+A **worker** started as `new Worker(new URL('./work.js', import.meta.url))`, or the same for
+`SharedWorker`, is an edge to its module that uses no export, the same shape that `imp build`
+bundles as an entry of its own, see `production-bundling.md`.
+
 imp resolves `export * from './x.js'` name by name. When you import a name from a barrel, and the
 barrel does not declare that name itself, imp looks for the name in each star target. So imp still
 checks the exports of the origin module one by one. Only `import * as ns`, and a literal `import()`,

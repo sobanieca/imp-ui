@@ -9,12 +9,12 @@ use anyhow::{Result, anyhow};
 use arcstr::ArcStr;
 use rolldown::{BundlerOptions, InputItem, OutputFormat, Platform};
 use rolldown_common::side_effects::HookSideEffects;
-use rolldown_common::{EmittedAsset, ImportKind, ModuleType, Output, StrOrBytes};
+use rolldown_common::{EmittedAsset, EmittedChunk, ImportKind, ModuleType, Output, StrOrBytes};
 use rolldown_plugin::{
     HookLoadArgs, HookLoadOutput, HookLoadReturn, HookRenderChunkArgs, HookRenderChunkOutput,
     HookRenderChunkReturn, HookResolveIdArgs, HookResolveIdOutput, HookResolveIdReturn,
-    HookTransformArgs, HookTransformReturn, HookUsage, Plugin, PluginContext, PluginHookMeta,
-    PluginOrder, SharedLoadPluginContext, SharedTransformPluginContext,
+    HookTransformArgs, HookTransformOutput, HookTransformReturn, HookUsage, Plugin, PluginContext,
+    PluginHookMeta, PluginOrder, SharedLoadPluginContext, SharedTransformPluginContext,
 };
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
@@ -233,6 +233,10 @@ struct State {
     inputs: BTreeSet<String>,
     legal: HashMap<String, Vec<String>>,
     errors: Vec<Problem>,
+    /// Every import that the build resolved: importer, specifier, resolved id.
+    imports: BTreeSet<(String, String, String)>,
+    /// Every worker that a module starts: the module, the specifier of the worker.
+    workers: BTreeSet<(String, String)>,
 }
 
 #[derive(Debug)]
@@ -458,6 +462,62 @@ impl ImpPlugin {
         let line = before.matches('\n').count() + 1;
         let column = before.len() - before.rfind('\n').map_or(0, |index| index + 1);
         Some((line, column))
+    }
+
+    /// A module that a worker reaches may import only by a relative or absolute path. A bare
+    /// specifier, such as `imp` or a dependency alias, resolves in the build but not under
+    /// `imp start`: a worker does not see the import map of the page.
+    fn worker_import_problems(&self, state: &State) -> Vec<Problem> {
+        let mut imports_of: HashMap<&str, Vec<(&str, &str)>> = HashMap::new();
+        for (importer, specifier, id) in &state.imports {
+            imports_of
+                .entry(importer.as_str())
+                .or_default()
+                .push((specifier.as_str(), id.as_str()));
+        }
+        let mut problems = Vec::new();
+        for (page, worker_specifier) in &state.workers {
+            let Some(worker) = imports_of.get(page.as_str()).and_then(|imports| {
+                imports
+                    .iter()
+                    .find(|(specifier, _)| specifier == worker_specifier)
+                    .map(|(_, id)| *id)
+            }) else {
+                continue;
+            };
+            let mut reached_from: HashMap<&str, Option<&str>> = HashMap::from([(worker, None)]);
+            let mut queue = std::collections::VecDeque::from([worker]);
+            while let Some(module) = queue.pop_front() {
+                for (specifier, id) in imports_of.get(module).into_iter().flatten() {
+                    if is_bare(specifier) {
+                        let mut chain = vec![self.display_id(module)];
+                        let mut at = module;
+                        while let Some(Some(parent)) = reached_from.get(at) {
+                            chain.push(self.display_id(parent));
+                            at = parent;
+                        }
+                        chain.reverse();
+                        let location = self
+                            .import_location(module, specifier)
+                            .map(|(line, column)| format!(":{line}:{column}"))
+                            .unwrap_or_default();
+                        let problem = Problem {
+                            file: Some(format!("{}{location}", self.display_id(module))),
+                            text: worker_import_problem(specifier, &chain),
+                        };
+                        if !problems.iter().any(|known: &Problem| {
+                            known.file == problem.file && known.text == problem.text
+                        }) {
+                            problems.push(problem);
+                        }
+                    } else if !reached_from.contains_key(id) {
+                        reached_from.insert(id, Some(module));
+                        queue.push_back(id);
+                    }
+                }
+            }
+        }
+        problems
     }
 
     fn display_id(&self, id: &str) -> String {
@@ -848,6 +908,33 @@ impl ImpPlugin {
     }
 }
 
+/// A specifier that only an import map resolves: not a path and not a URL.
+fn is_bare(specifier: &str) -> bool {
+    let scheme = specifier.split_once(':').is_some_and(|(scheme, _)| {
+        scheme.len() > 1
+            && scheme.starts_with(|char: char| char.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|char| char.is_ascii_alphanumeric() || "+-.".contains(char))
+    });
+    !(specifier.starts_with("./")
+        || specifier.starts_with("../")
+        || specifier.starts_with('/')
+        || specifier.starts_with('\0')
+        || scheme)
+}
+
+fn worker_import_problem(specifier: &str, chain: &[String]) -> String {
+    let reached = if chain.len() > 1 {
+        format!(" ({})", chain.join(" -> "))
+    } else {
+        String::new()
+    };
+    format!(
+        "a Web Worker imports '{specifier}'{reached} - a worker does not see the import map of the page, so this import fails under imp start; import only relative modules in worker code, and keep what needs '{specifier}' on the page, talking to the worker with postMessage"
+    )
+}
+
 fn css_import_message(importer: &str, specifier: &str) -> String {
     format!(
         "{importer} imports '{specifier}' - a script cannot import CSS. A component carries its styles in its 'styles', and a page links a stylesheet from public/ with <link rel=\"stylesheet\">"
@@ -880,7 +967,15 @@ impl Plugin for ImpPlugin {
         ctx: &PluginContext,
         args: &HookResolveIdArgs<'_>,
     ) -> HookResolveIdReturn {
-        self.resolve(ctx, args).await
+        let resolved = self.resolve(ctx, args).await;
+        if let (Ok(Some(output)), Some(importer)) = (&resolved, args.importer) {
+            self.state.lock().unwrap().0.imports.insert((
+                importer.to_string(),
+                args.specifier.to_string(),
+                output.id.to_string(),
+            ));
+        }
+        resolved
     }
 
     async fn load(&self, ctx: SharedLoadPluginContext, args: &HookLoadArgs<'_>) -> HookLoadReturn {
@@ -889,15 +984,14 @@ impl Plugin for ImpPlugin {
 
     async fn transform(
         &self,
-        _ctx: SharedTransformPluginContext,
+        ctx: SharedTransformPluginContext,
         args: &HookTransformArgs<'_>,
     ) -> HookTransformReturn {
-        if self.config.legal_external
-            && matches!(
-                args.module_type,
-                ModuleType::Js | ModuleType::Jsx | ModuleType::Ts | ModuleType::Tsx
-            )
-        {
+        let script = matches!(
+            args.module_type,
+            ModuleType::Js | ModuleType::Jsx | ModuleType::Ts | ModuleType::Tsx
+        );
+        if self.config.legal_external && script {
             let comments = legal_comments_in(args.code);
             if !comments.is_empty() {
                 self.state
@@ -908,7 +1002,38 @@ impl Plugin for ImpPlugin {
                     .insert(args.id.to_string(), comments);
             }
         }
-        Ok(None)
+        if !script {
+            return Ok(None);
+        }
+        // The module of a Web Worker is an entry of its own, so its chunk loads by itself in the
+        // worker. The literal becomes the built file, resolved like an asset in render_chunk.
+        let urls = crate::worker_url::find_worker_urls(args.code);
+        if urls.is_empty() {
+            return Ok(None);
+        }
+        let mut code = String::with_capacity(args.code.len());
+        let mut last = 0;
+        for url in urls {
+            self.state
+                .lock()
+                .unwrap()
+                .0
+                .workers
+                .insert((args.id.to_string(), url.specifier.clone()));
+            let reference = ctx.emit_chunk(EmittedChunk {
+                id: url.specifier,
+                importer: Some(args.id.to_string()),
+                ..Default::default()
+            })?;
+            code.push_str(&args.code[last..url.start]);
+            code.push_str(&format!("\"{ASSET_PREFIX}{reference}\""));
+            last = url.end;
+        }
+        code.push_str(&args.code[last..]);
+        Ok(Some(HookTransformOutput {
+            code: Some(code),
+            ..Default::default()
+        }))
     }
 
     async fn render_chunk(
@@ -996,6 +1121,10 @@ pub fn bundle(options: Options) -> Result<Bundle, BundleError> {
         }),
         state: state.clone(),
     };
+    let checker = ImpPlugin {
+        config: plugin.config.clone(),
+        state: state.clone(),
+    };
     let bundler_options = BundlerOptions {
         input: Some(
             options
@@ -1069,6 +1198,10 @@ pub fn bundle(options: Options) -> Result<Bundle, BundleError> {
             return Err(BundleError { problems });
         }
     };
+    let problems = checker.worker_import_problems(&state);
+    if !problems.is_empty() {
+        return Err(BundleError { problems });
+    }
     let mut bundle = Bundle::default();
     let mut legal: Vec<String> = Vec::new();
     for item in output.assets {

@@ -42,6 +42,14 @@ help the build.
 - imp turns an `import()` into a separate hashed chunk under `chunks/` that loads on demand. It
   emits code that several entries share once. imp writes a chunk only when an entry can reach it. An
   `import()` in code that the build drops, such as the world data of an unused `map`, ships no file.
+- **A Web Worker is an entry of its own**: write it as
+  `new Worker(new URL('./work.js', import.meta.url), { type: 'module' })` (or `SharedWorker`), with
+  a relative string literal. imp bundles `work.js` to `chunks/work-<hash>.js`, shares code with the
+  page through chunks, and rewrites the URL. Any other shape, such as `new Worker('/src/work.js')`
+  or a computed URL, ships no worker. A worker does not see the import map of the page, so under
+  `imp start` it can import only relative modules, not `imp` or a dependency alias. `imp build`
+  stops when a module that a worker reaches has such an import. Keep what needs `imp` on the page
+  and talk to the worker with `postMessage`.
 - **`public/` is the only folder that imp copies**, and its contents arrive at the site root. See
   below.
 - **imp puts no skill text into any bundle**, and copies no `*.skill.md` into the output of a page.

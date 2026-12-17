@@ -1105,6 +1105,121 @@ test('the app starts offline', async ({{ page }}) => {{
     );
 }
 
+#[test]
+fn a_module_worker_is_bundled_as_an_entry_of_its_own() {
+    let dir = TempDir::new();
+    write(
+        &dir.join("index.html"),
+        "<!doctype html><html><head><title>worker</title></head><body><script type=\"module\" src=\"/src/main.js\"></script></body></html>",
+    );
+    write(
+        &dir.join("src/main.js"),
+        "import { double } from './double.js'\n\nconst worker = new Worker(new URL('./work.js', import.meta.url), { type: 'module' })\nglobalThis.answer = new Promise((resolve) => { worker.onmessage = (event) => resolve(event.data) })\nworker.postMessage(double(1))\n",
+    );
+    write(
+        &dir.join("src/work.js"),
+        "import { double } from './double.js'\n\nself.onmessage = (event) => self.postMessage(double(event.data) + 1)\n",
+    );
+    write(
+        &dir.join("src/double.js"),
+        "export const double = (n) => n * 2\n",
+    );
+    write(&dir.join("imp.json"), "{}\n");
+    let result = run_imp(&["build"], &dir.path);
+    check(
+        result.code == 0,
+        format!("the build failed:\n{}", result.stderr),
+    );
+    let chunks: Vec<String> = list_files(&dir.join("dist/chunks"));
+    let named = |prefix: &str| {
+        chunks
+            .iter()
+            .find(|file| file.starts_with(prefix))
+            .cloned()
+            .unwrap_or_else(|| panic!("no {prefix} chunk in {chunks:?}"))
+    };
+    let (main, work, double) = (named("main-"), named("work-"), named("double-"));
+    let main_code = read(&dir.join("dist/chunks").join(&main));
+    let work_code = read(&dir.join("dist/chunks").join(&work));
+    check(
+        main_code.contains(&format!("/chunks/{work}")),
+        format!("the page chunk does not name the worker chunk {work}:\n{main_code}"),
+    );
+    check(
+        work_code.contains(&double),
+        format!("the worker chunk does not import the shared chunk {double}:\n{work_code}"),
+    );
+    if !has_browser() {
+        return;
+    }
+    let csp = STRICT_POLICY.to_string();
+    let server = serve_folder(&dir.join("dist"), &[("content-security-policy", &csp)]);
+    let project = spec_project();
+    run_browser_spec(
+        &project,
+        &format!(
+            r#"import {{ expect, test }} from 'imp/test'
+
+const base = {base}
+
+test('the worker of the built app answers', async ({{ page }}) => {{
+  await page.goto(`${{base}}/`)
+  expect(await page.evaluate(() => globalThis.answer)).toEqual(5)
+}})
+"#,
+            base = Value::from(server.base.clone())
+        ),
+    );
+}
+
+#[test]
+fn a_worker_that_imports_imp_stops_the_build() {
+    let dir = TempDir::new();
+    write(
+        &dir.join("index.html"),
+        "<!doctype html><html><head><title>worker</title></head><body><script type=\"module\" src=\"/src/main.js\"></script></body></html>",
+    );
+    write(
+        &dir.join("src/main.js"),
+        "import { flag } from 'imp'\n\nglobalThis.on = flag\nnew Worker(new URL('./work.js', import.meta.url), { type: 'module' })\nnew Worker(new URL('./direct.js', import.meta.url), { type: 'module' })\n",
+    );
+    write(
+        &dir.join("src/work.js"),
+        "import { label } from './shared.js'\n\nself.onmessage = () => self.postMessage(label)\n",
+    );
+    write(
+        &dir.join("src/shared.js"),
+        "import { flag } from 'imp'\n\nexport const label = typeof flag\n",
+    );
+    write(
+        &dir.join("src/direct.js"),
+        "import { flag } from 'imp'\n\nself.onmessage = () => self.postMessage(typeof flag)\n",
+    );
+    write(&dir.join("imp.json"), "{}\n");
+    let result = run_imp(&["build"], &dir.path);
+    check(
+        result.code != 0,
+        "a bare import in worker code fails the build",
+    );
+    for expected in [
+        "src/direct.js:1:21: ERROR: a Web Worker imports 'imp' - a worker does not see the import map of the page",
+        "src/shared.js:1:21: ERROR: a Web Worker imports 'imp' (src/work.js -> src/shared.js)",
+    ] {
+        check(
+            result.stderr.contains(expected),
+            format!("the message has {expected:?}:\n{}", result.stderr),
+        );
+    }
+    check(
+        !result.stderr.contains("src/main.js"),
+        format!("the page itself may import imp:\n{}", result.stderr),
+    );
+    check(
+        !dir.join("dist").exists(),
+        "a failed build writes no output",
+    );
+}
+
 const STRICT_POLICY: &str = "script-src 'self'; style-src 'self'";
 
 #[test]
