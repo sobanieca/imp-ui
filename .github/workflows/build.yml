@@ -56,7 +56,8 @@ jobs:
       - name: Read the version of the pinned Chrome
         id: chrome
         shell: bash
-        run: echo "version=$(sed -n 's/^pub const CHROME_VERSION: &str = "\(.*\)";$/\1/p' cli/src/browser.rs)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(sed -n 's/^pub const CHROME_VERSION: &str = "\(.*\)";$/\1/p' cli/src/browser.rs)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: .imp/cache/browser
@@ -166,7 +167,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Read the version of the pinned Chrome
         id: chrome
-        run: echo "version=$(sed -n 's/^pub const CHROME_VERSION: &str = "\(.*\)";$/\1/p' cli/src/browser.rs)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(sed -n 's/^pub const CHROME_VERSION: &str = "\(.*\)";$/\1/p' cli/src/browser.rs)" >> "$GITHUB_OUTPUT"
       # Chrome for Testing has no arm64 build for Linux or Windows, so those smoke tests download nothing.
       - uses: actions/cache@v6
         if: matrix.target != 'aarch64-unknown-linux-musl' && matrix.target != 'aarch64-pc-windows-msvc'
