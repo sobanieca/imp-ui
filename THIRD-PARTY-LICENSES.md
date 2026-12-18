@@ -834,8 +834,6 @@ append-only-vec@0.1.10 - MIT OR Apache-2.0 - authors: David Roundy <daveroundy@g
 arcstr@1.2.0 - Apache-2.0 OR MIT OR Zlib - Copyright 2016 The Miri Developers - Copyright (c) 2020 Thom Chiovoloni
 arrayref@0.3.9 - BSD-2-Clause - Copyright (c) 2015 David Roundy <roundyd@physics.oregonstate.edu>
 arrayvec@0.7.9 - MIT OR Apache-2.0 - Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
-aws-lc-rs@1.20.0 - ISC AND (Apache-2.0 OR ISC) - Copyright Amazon.com, Inc. or its affiliates.
-aws-lc-sys@0.48.0 - ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) - Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved. - Copyright (c) 2014-2024 Google Inc. - Copyright (c) 2025-2026 Google Inc. - Copyright (c) 1998-2011 The OpenSSL Project. All rights reserved. - Copyright (c) 1995-1998 Eric Young (eay@cryptsoft.com). All rights reserved. - Copyright (c) The mlkem-native project authors. - Copyright (c) The mldsa-native project authors. - Copyright (c) 2015-2020 the fiat-crypto authors. - Copyright (C) 2017 - 2025, Stephan Mueller <smueller@chronox.de>. - Copyright 2008 Google Inc. - Copyright (c) The Go Authors. All rights reserved.
 base-encode@0.3.1 - MIT - authors: Janis Pritzkau <janispritzkau@gmail.com>
 base64-simd@0.8.0 - MIT
 base64@0.23.1 - MIT OR Apache-2.0 - Copyright (c) 2025 Alice Maz, Marshall Pierce
@@ -1203,7 +1201,6 @@ wasm-bindgen-macro@0.2.130 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichto
 wasm-bindgen-shared@0.2.130 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
 wasm-bindgen@0.2.130 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
 webpki-root-certs@1.0.12 - CDLA-Permissive-2.0
-webpki-roots@1.0.12 - CDLA-Permissive-2.0
 weezl@0.1.12 - MIT OR Apache-2.0 - Copyright (c) HeroicKatora 2020
 winapi-util@0.1.11 - Unlicense OR MIT - Copyright (c) 2017 Andrew Gallant
 windows-collections@0.3.2 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.

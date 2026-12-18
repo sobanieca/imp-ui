@@ -1,4 +1,5 @@
 use anyhow::Result;
+use std::sync::Arc;
 use std::time::Duration;
 
 pub struct Fetched {
@@ -21,6 +22,10 @@ impl Fetched {
     }
 }
 
+// rustls deprecates its ring provider because ring has no post-quantum key exchange. imp keeps it:
+// aws-lc-rs would add about 6 MB of C to the binary, and imp only fetches public files, which it
+// checks by hash, so traffic recorded now holds nothing worth decrypting later.
+#[allow(deprecated)]
 fn agent(timeout: Option<Duration>) -> ureq::Agent {
     ureq::Agent::config_builder()
         .http_status_as_error(false)
@@ -28,6 +33,10 @@ fn agent(timeout: Option<Duration>) -> ureq::Agent {
         .user_agent(format!("imp/{}", crate::version::VERSION))
         .tls_config(
             ureq::tls::TlsConfig::builder()
+                .provider(ureq::tls::TlsProvider::Rustls)
+                .unversioned_rustls_crypto_provider(Arc::new(
+                    rustls::crypto::ring::default_provider(),
+                ))
                 .root_certs(ureq::tls::RootCerts::PlatformVerifier)
                 .build(),
         )

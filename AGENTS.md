@@ -214,6 +214,14 @@ Every other maintainer job is a cargo command too:
 | `cargo xtask perf`                 | builds the perf apps and runs the scenarios, see `perf/`       |
 | `cargo update`                     | updates the Rust dependencies within their version ranges      |
 
+`binary-size-limit.json` guards against a change that bloats the binary by mistake. When a
+dependency update makes the binary grow by a reasonable amount, raise `maxBytes` in the same commit,
+with about 1 MB of headroom. First find out where the growth comes from, by comparing the symbol
+sizes per crate of the old and the new unstripped release binaries. A crate that pulls in something
+large that imp does not need, such as a second crypto library or a feature turned on by default,
+gets its features narrowed instead of a higher limit. Name the growth and its causes in the commit
+message.
+
 The CLI tests live in `cli/tests/`, one Rust file per command, with their snapshots in
 `cli/tests/snapshots/` and their fixtures in `cli/tests/fixtures/`. A test that drives a browser
 returns early when `IMP_TEST_SKIP_BROWSER` is set.

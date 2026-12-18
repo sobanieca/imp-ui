@@ -47,7 +47,10 @@ sha2 = "0.11"
 sha1 = "0.11"
 tar = "0.4"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "gzip"] }
+# ureq's "rustls" feature brings aws-lc-rs, a second crypto library of about 6 MB beside ring: imp
+# gives rustls the ring provider itself (http-client.rs).
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 rquickjs = { version = "0.15", features = ["loader"] }
 if-addrs = "0.16.0"
