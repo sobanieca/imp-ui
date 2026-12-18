@@ -51,6 +51,11 @@ jobs:
       IMP_CACHE_DIR: ${{ github.workspace }}/.imp/cache
     steps:
       - uses: actions/checkout@v7
+      # The oxc git tag holds paths longer than 260 characters, which cargo checks out on Windows
+      # only with core.longpaths.
+      - name: Allow long paths in git checkouts
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Read the version of the pinned Chrome
@@ -167,6 +172,11 @@ jobs:
       IMP_CACHE_DIR: ${{ github.workspace }}/.imp/cache
     steps:
       - uses: actions/checkout@v7
+      # The oxc git tag holds paths longer than 260 characters, which cargo checks out on Windows
+      # only with core.longpaths.
+      - name: Allow long paths in git checkouts
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
