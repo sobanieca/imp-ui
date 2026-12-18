@@ -19,9 +19,11 @@ struct Build {
     executable: &'static [&'static str],
 }
 
+const GLIBC_LOADER: &str = "/lib64/ld-linux-x86-64.so.2";
+
 fn current_build() -> Option<Build> {
     Some(match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("linux", "x86_64") => Build {
+        ("linux", "x86_64") if Path::new(GLIBC_LOADER).is_file() => Build {
             platform: "linux64",
             sha256: "e6c94490f0b6b337225aeb2d2a5034858516b7017356980ba94f5176d8774a50",
             executable: &["chrome-linux64", "chrome"],
@@ -95,7 +97,7 @@ pub fn browser_cache_directory() -> Result<PathBuf> {
         .join(format!("chrome-{CHROME_VERSION}")))
 }
 
-pub fn find_system_browser() -> Option<PathBuf> {
+fn find_system_browser() -> Option<PathBuf> {
     let (commands, paths) = system_browsers();
     for path in paths {
         if Path::new(path).is_file() {
@@ -114,7 +116,7 @@ pub fn find_system_browser() -> Option<PathBuf> {
     None
 }
 
-pub fn find_cached_browser() -> Option<PathBuf> {
+fn find_cached_browser() -> Option<PathBuf> {
     let build = current_build()?;
     let mut path = browser_cache_directory().ok()?;
     for part in build.executable {
@@ -164,14 +166,7 @@ fn extract_zip(bytes: &[u8], directory: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn download_browser() -> Result<PathBuf> {
-    let Some(build) = current_build() else {
-        bail!(
-            "no managed browser build for {}-{} - point imp at an installed Chrome or Chromium via \"test\": {{ \"browser\": \"<path>\" }} in imp.json",
-            std::env::consts::OS,
-            std::env::consts::ARCH
-        );
-    };
+fn download_browser(build: Build) -> Result<PathBuf> {
     let url = format!(
         "https://storage.googleapis.com/chrome-for-testing-public/{CHROME_VERSION}/{}/chrome-{}.zip",
         build.platform, build.platform
@@ -229,10 +224,19 @@ pub fn resolve_browser(configured: Option<&str>) -> Result<PathBuf> {
         }
         return Ok(path);
     }
-    if let Some(found) = find_system_browser().or_else(find_cached_browser) {
-        return Ok(found);
+    if let Some(build) = current_build() {
+        return match find_cached_browser() {
+            Some(found) => Ok(found),
+            None => download_browser(build),
+        };
     }
-    download_browser()
+    find_system_browser().ok_or_else(|| {
+        anyhow!(
+            "no managed browser build for {}-{} and no Chrome or Chromium on this machine - install one, or set \"test\": {{ \"browser\": \"<path>\" }} in imp.json",
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        )
+    })
 }
 
 const WINDOW_WIDTH: u32 = 800;
@@ -292,6 +296,7 @@ impl Chrome {
             "--use-mock-keychain",
             "--mute-audio",
             "--hide-scrollbars",
+            "--enable-unsafe-swiftshader",
             "--remote-debugging-port=0",
             "--remote-allow-origins=*",
         ]);

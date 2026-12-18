@@ -28,6 +28,7 @@ These are the conventions:
 | [shadow-dom-isolation](shadow-dom-isolation.md)                 | Open shadow root per component; styles entry                                   |
 | [focus-delegation](focus-delegation.md)                         | Hosts delegate focus to the control they render                                |
 | [focus-survives-a-change](focus-survives-a-change.md)           | Focus stays on the acted-on element, or its replacement                        |
+| [keyboard-shortcuts](keyboard-shortcuts.md)                     | shortcuts(self, map) and button keys on one document listener; kbd shows them  |
 | [component-moves-rebind](component-moves-rebind.md)             | Moves keep components; subscriptions rebind                                    |
 | [error-boundaries](error-boundaries.md)                         | Error boundaries via events; isolated cleanup                                  |
 | [client-side-router](client-side-router.md)                     | Declarative route-table router on view + components                            |
@@ -113,6 +114,7 @@ These are the conventions:
 | [raster-image-pipeline](raster-image-pipeline.md)                           | resvg for icons, image crate for resize, format-preserving encode                    |
 | [transitive-duplication-accepted](transitive-duplication-accepted.md)       | No dedupe across vendored bundles - by design                                        |
 | [two-level-testing](two-level-testing.md)                                   | imp test: unit tests in a blank page, specs against the app, both in Chrome          |
+| [pinned-test-browser](pinned-test-browser.md)                               | The pinned Chrome for Testing build first; SwiftShader as the WebGL fallback         |
 | [dev-server-mocks](dev-server-mocks.md)                                     | Mocks from *.mock.js files, run by imp start, reached through the worker             |
 | [service-worker-dev-mode](service-worker-dev-mode.md)                       | Dev mode is startDevMode() in any worker; a project keeps its own                    |
 | [fake-timers](fake-timers.md)                                               | fakeTimers option: virtual clock for unit tests                                      |

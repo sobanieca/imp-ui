@@ -25,6 +25,7 @@ The call shape is `button(props?, ...children)`. When a props object is present,
 | `popoverAction` | `'toggle'`, `'show'`, `'hide'`                            | `'toggle'`  | What a click does to `popoverTarget`                      |
 | `submit`        | boolean                                                   | -           | Submits the form around it, and spins while it submits    |
 | `hold`          | `true` (1500 ms), or a number of milliseconds             | -           | A click fires only after a press held for that time       |
+| `keys`          | a keys text, e.g. `'Mod+S'` or `'Space K'`                | -           | Clicks the button on those keys; `aria-keyshortcuts`      |
 | `events`        | event map, e.g. `{ click: handler }`                      | -           | Handlers, exactly as on any element                       |
 
 Rules an agent gets wrong:
@@ -76,6 +77,9 @@ Rules an agent gets wrong:
   on a keyboard focus. A press that ends before the hold is full shows "Hold longer to confirm"
   for a moment, again on every click of a rage click. The words are `imp.button.hold` and
   `imp.button.holdLonger`. Do not wrap a `hold` button in a `tooltip`.
+- **`keys` is the shortcut of the button.** The key clicks it while it is in view and enabled; a
+  disabled, loading or hidden button lets the key go on. The keys syntax and the rules of when a
+  key reaches a shortcut are in keyboard (imp skill keyboard). Show the keys with `kbd`.
 - **`variant: 'link'` is a button that looks like a link.** Use it for an action inside running
   text. For a place that a person can go to, use link (imp skill std/link), which needs an `href`.
 - **There is no menu.** A button that opens a menu is menuButton (imp skill std/menuButton). A

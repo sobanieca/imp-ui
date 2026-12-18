@@ -159,26 +159,26 @@ const zoneOfSection = (chunk) => {
   return `site.${slug || 'section'}`
 }
 
-const wrapOverview = (html, withHero, installOrigin) => {
+const wrapOverview = (html, withHero, installOrigin, version) => {
   const chunks = html.split(SECTION_START)
   return chunks
     .map((chunk, index) =>
       withHero && index === 0
         ? `<div class="hero" data-zone="site.hero">${chunk
             .replace(NOTICE_SLOT, renderNotice())
-            .replace(INSTALL_SLOT, renderInstall(installOrigin))}</div>`
+            .replace(INSTALL_SLOT, renderInstall(installOrigin, version))}</div>`
         : `<section class="section" data-zone="${zoneOfSection(chunk)}">${chunk}</section>`,
     )
     .join('')
 }
 
-const renderOverview = (markdown, render, installOrigin) => {
+const renderOverview = (markdown, render, installOrigin, version) => {
   const parts = markdown.split(OVERVIEW_SLOT)
   const html = parts
     .map((part, index) => {
       if (index % 2 === 1) return OVERVIEW_BLOCKS[part]()
       if (part.trim() === '') return ''
-      return wrapOverview(render(part), index === 0, installOrigin)
+      return wrapOverview(render(part), index === 0, installOrigin, version)
     })
     .join('')
   return { description: readDescription(render(parts[0])), html }
@@ -791,7 +791,7 @@ export const buildSite = ({ docs, overview, version, origin, aly = null, markdow
   const render = markdownRenderer(markdown)
   const pages = pagesOf({
     docs: renderDocs(docs, render),
-    overview: renderOverview(overview, render, origin ?? DEFAULT_INSTALL_ORIGIN),
+    overview: renderOverview(overview, render, origin ?? DEFAULT_INSTALL_ORIGIN, version),
   })
   const files = {}
   const documents = pages.map((page) => documentOf(page, version, origin, aly))

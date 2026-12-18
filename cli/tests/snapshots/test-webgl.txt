@@ -1,0 +1,11 @@
+$ imp test webgl.test.js  (cwd: tests/fixtures/test-webgl)
+exit code: 0
+
+--- stdout ---
+webgl.test.js
+  ✓ the test browser draws with WebGL 2 (*ms)
+
+imp test: 1 passed (1 file, *ms)
+
+--- stderr ---
+(empty)

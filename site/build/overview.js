@@ -88,10 +88,13 @@ const installPanel = ({ id, prompt, command }, origin, index) =>
   + `${svgIcon('copy-icon', luCopy)}${svgIcon('copied-icon', luCheck)}</button>`
   + `</div>`
 
-export const renderInstall = (origin) =>
+export const renderInstall = (origin, version) =>
   `<div class="install">`
+  + `<div class="install-head">`
   + `<div class="install-tabs" role="tablist" aria-label="Operating system">`
   + INSTALL_TABS.map(installTab).join('')
+  + `</div>`
+  + `<span class="install-version">Latest version: v${escape(version)}</span>`
   + `</div>`
   + INSTALL_TABS.map((tab, index) => installPanel(tab, origin, index)).join('')
   + `<p class="install-note">x64 and arm64. Then run <code>imp init my-app</code>.</p>`
@@ -340,10 +343,24 @@ export const overviewStyles = `
   color: ${MAIN_1};
 }
 
+.install-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--imp-space-2);
+  margin-block-end: var(--imp-space-2);
+}
+
 .install-tabs {
   display: flex;
   gap: var(--imp-space-1);
-  margin-block-end: var(--imp-space-2);
+}
+
+.install-version {
+  margin-inline-start: auto;
+  color: var(--imp-color-secondary);
+  font-family: var(--imp-font-family-mono);
+  font-size: var(--imp-font-size-sm);
 }
 
 .install-tab {

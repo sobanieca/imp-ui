@@ -46,10 +46,21 @@ jobs:
     runs-on: ${{ matrix.os }}
     # A version bump changes Cargo.lock and misses the Rust cache, and a cold Windows build takes over 15 minutes.
     timeout-minutes: 30
+    # imp downloads the pinned Chrome into this folder, and the cache keeps it between runs.
+    env:
+      IMP_CACHE_DIR: ${{ github.workspace }}/.imp/cache
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Read the version of the pinned Chrome
+        id: chrome
+        shell: bash
+        run: echo "version=$(sed -n 's/^pub const CHROME_VERSION: &str = "\(.*\)";$/\1/p' cli/src/browser.rs)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: .imp/cache/browser
+          key: chrome-${{ steps.chrome.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
       - name: Use a time zone with daylight saving time
         if: runner.os == 'Windows'
         run: tzutil /s "Central European Standard Time"
@@ -145,12 +156,23 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      IMP_CACHE_DIR: ${{ github.workspace }}/.imp/cache
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+      - name: Read the version of the pinned Chrome
+        id: chrome
+        run: echo "version=$(sed -n 's/^pub const CHROME_VERSION: &str = "\(.*\)";$/\1/p' cli/src/browser.rs)" >> "$GITHUB_OUTPUT"
+      # Chrome for Testing has no arm64 build for Linux or Windows, so those smoke tests download nothing.
+      - uses: actions/cache@v6
+        if: matrix.target != 'aarch64-unknown-linux-musl' && matrix.target != 'aarch64-pc-windows-msvc'
+        with:
+          path: .imp/cache/browser
+          key: chrome-${{ steps.chrome.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
       - name: Install the musl C toolchain
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools

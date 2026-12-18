@@ -6,7 +6,7 @@ configure. Never import imp by a relative path, by a URL, or with a version.
 
 | Specifier            | Exports                                                                                                        |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `imp`                | `component`, `mount`, `init`, `env`, `flag`, `appMap`, `interval`, `delay`, `usePresence`                      |
+| `imp`                | `component`, `mount`, `init`, `env`, `flag`, `appMap`, `interval`, `delay`, `usePresence`, `shortcuts`         |
 | `imp/html`           | `el`, `html`, ~80 tag factories (`div`, `span`, `button`, `input`...)                                          |
 | `imp/state`          | `initState`, `useState`, `computed`                                                                            |
 | `imp/router`         | `router`, `area`, `redirect`, `wait`, `navigate`, `safeNext`, `beforeLeave`, `useRoute`, `url`, `screenRegion` |
@@ -21,7 +21,7 @@ configure. Never import imp by a relative path, by a URL, or with a version.
 | `imp/std`            | `button`, `copyButton`, `menuButton`, `heading`, `text`, `link`, `icon`                                        |
 | `imp/std/layout`     | `flex`, `stack`, `splitPane`, `tabs`, `dialog`, `drawer`                                                       |
 | `imp/std/inputs`     | `form`, `textField`, `select`, `datePicker`, `comboBox`, `segmented`, ...                                      |
-| `imp/std/display`    | `card`, `avatar`, `accordion`, `descriptionList`, `tag`, `steps`, ...                                          |
+| `imp/std/display`    | `card`, `avatar`, `accordion`, `descriptionList`, `tag`, `steps`, `kbd`, ...                                   |
 | `imp/std/shell`      | `shell`, `appLogo`, `breadcrumbs`, `userCard`, `accountMenu`, `tenantSelect`, `themeSelect`, ...               |
 | `imp/std/feedback`   | `loader`, `progress`, `notice`, `skeleton`, `toast`, `notify`, `dismiss`, ...                                  |
 | `imp/std/data`       | `table`, `list`, `timeline`, `tree`, `chart`, `gantt`, `calendar`, `map`                                       |

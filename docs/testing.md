@@ -643,13 +643,26 @@ A test needs a Chrome or Chromium binary. imp resolves one in this order:
 
 1. **`test.browser` in `imp.json`**, which is an explicit path to a browser executable.
 2. **The `IMP_BROWSER` environment variable**, which is the same, for CI or for a single override.
-3. **An installed browser.** imp finds Chrome or Chromium on your system. On a GitHub Actions
-   runner, imp uses the preinstalled Chrome, and you need no setup step.
-4. **A managed download.** Otherwise imp downloads a pinned Chrome build once, and verifies its
-   checksum. It stores the build in `~/.imp/browser/`, per user and never inside your project, and
-   it uses that build from then on. To keep the cache somewhere else, set `IMP_CACHE_DIR`. The
-   Linux build needs glibc. On Alpine or another musl distribution, install Chromium with the
-   package manager of the system, for example `apk add chromium`.
+3. **A pinned Chrome build.** imp downloads a Chrome for Testing build of a fixed version once, and
+   verifies its checksum. It stores the build in `~/.imp/browser/`, per user and never inside your
+   project, and it uses that build from then on. So every machine runs your tests in the same
+   Chrome, and a Chrome update on your machine does not change a result. To keep the cache
+   somewhere else, set `IMP_CACHE_DIR`.
+
+imp uses an installed Chrome or Chromium only where no pinned build can run. There is no pinned
+build for Linux on arm64. The Linux build needs glibc, so on Alpine or another musl distribution,
+install Chromium with the package manager of the system, for example `apk add chromium`. imp then
+finds it.
+
+### WebGL
+
+The test browser always has WebGL and WebGL 2. On a machine with a GPU, it draws on the GPU. On a
+machine with no GPU, such as a cloud VM or a CI runner, it draws with a software GPU. So a test can
+open an app that draws with WebGL, and check what it draws. `imp clip` uses the same browser, so a
+clip records the app and not its fallback page.
+
+The software GPU is slow. A large frame can stop `requestAnimationFrame` for half a second. A test of
+what is drawn is reliable there. Do not test timing, such as a frame rate, on a machine with no GPU.
 
 ### A CI with no network
 
@@ -737,9 +750,30 @@ jobs:
 
 The steps assume that the `imp` binary is on the `PATH` of the runner. A fresh clone is the whole
 app, because your repository holds the vendored dependencies. So there is no install step. The
-preinstalled Chrome of the runner means that there is no browser setup either. A failure screenshot
-arrives in `.imp/screenshots/`. Add an `actions/upload-artifact` step when you want the screenshots
-attached to the run.
+first run of a job downloads the pinned Chrome, about 150 MB. A failure screenshot arrives in
+`.imp/screenshots/`. Add an `actions/upload-artifact` step when you want the screenshots attached to
+the run.
+
+To skip the Chrome download on every run, keep the cache folder of imp in the cache of GitHub
+Actions. Each version of imp pins one Chrome, so the version of imp is the cache key:
+
+```yaml
+env:
+  IMP_CACHE_DIR: ${{ github.workspace }}/.imp/cache
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: imp
+        run: echo "version=$(imp --version)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: .imp/cache/browser
+          key: imp-browser-${{ steps.imp.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+      - run: imp test --e2e
+```
 
 ## How to read the results
 

@@ -4,9 +4,10 @@ use support::*;
 
 #[test]
 fn test_command_transcripts() {
-    let cases: [(&str, &[&str], &str); 29] = [
+    let cases: [(&str, &[&str], &str); 30] = [
         ("test-unit-pass", &["test", "counter.test.js"], "test-unit"),
         ("test-fake-timers", &["test"], "test-fake-timers"),
+        ("test-webgl", &["test", "webgl.test.js"], "test-webgl"),
         ("test-mock", &["test", "profile.test.js"], "test-mock"),
         ("test-unit-fail", &["test"], "test-fail"),
         (

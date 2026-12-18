@@ -251,13 +251,18 @@ A node has `role`, `name`, and a state such as `checked`, `selected`, `expanded`
 `invalid`, `description` or `value`. Text shows as `StaticText`. Keep `interestingOnly: false`,
 because the default prunes a container such as a `tablist`, a `group`, an `alert` or a `status`.
 
-imp resolves the browser in this order: `test.browser` in `imp.json`, then `IMP_BROWSER`, then an
-installed Chrome or Chromium, then a pinned download into `~/.imp/browser/` that imp verifies
-against its checksum. `IMP_CACHE_DIR` moves that cache folder. The pinned Linux build needs glibc,
-so on Alpine install Chromium with `apk add chromium`. For a CI with no network, set
-`IMP_BROWSER` to a browser in the image, or restore an `IMP_CACHE_DIR` folder that already holds the
-browser. Put that folder at `.imp/cache` in the workspace, never at a new folder name: imp skips
-`.imp/` in lint, fmt and every project walk, and git ignores it. imp has no download mirror.
+imp resolves the browser in this order: `test.browser` in `imp.json`, then `IMP_BROWSER`, then a
+pinned Chrome for Testing download into `~/.imp/browser/` that imp verifies against its checksum.
+`IMP_CACHE_DIR` moves that cache folder. imp uses an installed Chrome or Chromium only where no
+pinned build runs: Linux on arm64, and Linux without glibc, so on Alpine install `apk add chromium`.
+For a CI with no network, set `IMP_BROWSER` to a browser in the image, or restore an
+`IMP_CACHE_DIR` folder that already holds the browser. Put that folder at `.imp/cache` in the
+workspace, never at a new folder name: imp skips `.imp/` in lint, fmt and every project walk, and
+git ignores it. imp has no download mirror.
+
+The test browser always has WebGL 2, also on a machine with no GPU, where it draws with a software
+GPU. Assert what is drawn, never timing: on software GL, `requestAnimationFrame` can stop for over
+500 ms.
 
 `--video <dir>` records the session of each spec into `<dir>/<spec file>.mp4`, to debug a failure.
 `--video-format gif` writes a GIF. `--video-format` without `--video` is an error. The recording

@@ -1,0 +1,54 @@
+# The pinned test browser, with software WebGL
+
+## Context
+
+`imp test` and `imp clip` drive Chrome. An app that draws with WebGL needs a GPU in that browser.
+A cloud VM or a CI runner has no GPU. There, the stable Chrome of the system gives no WebGL at all,
+and `getContext('webgl2')` returns `null`. The app then shows only its fallback page, so an e2e
+test or a clip cannot reach the real app.
+
+A test on a Debian cloud VM with no GPU showed this:
+
+- Google Chrome 159 of the system gave no WebGL 2 with the flags of imp.
+- Chrome for Testing 156, the build that imp pins, gave WebGL 2 through SwiftShader, the software
+  GPU of Chrome, with no extra flag.
+- With `--enable-unsafe-swiftshader`, both builds gave WebGL 2. `--use-angle=swiftshader` and
+  `--ignore-gpu-blocklist` changed nothing.
+
+imp used an installed Chrome before the pinned build. So the result of a test depended on the
+Chrome version of each machine.
+
+## Decision
+
+- **imp resolves the browser in this order.** First `test.browser` in `imp.json`, then the
+  `IMP_BROWSER` environment variable, then the pinned Chrome for Testing build. imp pins that build
+  by version, and by a sha256 hash per platform, in `cli/src/browser.rs`. It downloads the build
+  once into the cache folder of imp at `~/.imp/browser/`, never inside a project, and extracts it
+  with its own unzip.
+- **An installed Chrome or Chromium is used only where no pinned build runs.** Chrome for Testing
+  has no build for Linux on arm64. Its Linux build needs glibc. On such a machine, imp finds an
+  installed Chrome or Chromium on the system. imp checks for glibc by its loader
+  `/lib64/ld-linux-x86-64.so.2`, which is the interpreter of the pinned binary.
+- **imp always starts the browser with `--enable-unsafe-swiftshader`.** The flag permits SwiftShader
+  only as a fallback. A machine with a GPU still draws on its GPU. So there is no `imp.json` key for
+  it. The flag is in `Chrome::launch`, so `imp test` and `imp clip` get it both.
+- **A sealed CI needs no network for the browser.** `IMP_CACHE_DIR` moves the cache folder, so a CI
+  can restore a cached folder that already holds the browser. `test.browser` and `IMP_BROWSER` point
+  at a browser that the image of the CI already has. imp adds no download mirror, because a mirror
+  is one more address to trust.
+
+## Consequences
+
+- Every machine runs the tests in the same Chrome version, and a Chrome update on the machine does
+  not change a test result.
+- A machine that had Chrome installed now downloads the pinned build on its first test run. That is
+  about 150 MB per platform. A GitHub Actions job downloads it on every run unless the job caches
+  `IMP_CACHE_DIR`.
+- Chrome marks the flag "unsafe" because SwiftShader compiles shaders at runtime in the GPU process,
+  which is a risk with an untrusted page. The test browser opens the app of the project from
+  localhost, in a new profile that imp deletes after the run. imp accepts that risk.
+- Software WebGL is slow. A 1080p video frame can block a buffer swap for over 500 ms, and
+  `requestAnimationFrame` stops for that time. A test of what is drawn is reliable there. A test of
+  timing, such as a frame rate, is not.
+- A CLI test (`test-webgl`) draws one pixel with WebGL 2 in the test browser, so a Chrome update
+  that drops the fallback fails the tests.

@@ -126,6 +126,20 @@ pub const SKILLS: &[Skill] = &[
         summary: "what the standard components guarantee, what the app owes, and the three checks",
     },
     Skill {
+        name: "keyboard",
+        group: "app",
+        aliases: &[
+            "shortcuts",
+            "shortcut",
+            "hotkeys",
+            "hotkey",
+            "keys",
+            "keybindings",
+            "aria-keyshortcuts",
+        ],
+        summary: "keyboard shortcuts: shortcuts() for a component, keys on a button, kbd to show them",
+    },
+    Skill {
         name: "icons",
         group: "app",
         aliases: &["imp/icons", "lucide"],

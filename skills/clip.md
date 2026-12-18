@@ -10,7 +10,8 @@ imp clip --list              print the clip files as JSON
 
 Also `--jobs <n>`, `--filter <text>`, `--mock` and `--no-mock`, as for `imp test`. A clip is a smooth
 video for people: a demo in a pull request, a landing page clip. To debug a failing spec, use
-`imp test --video` instead, see [testing](testing.md).
+`imp test --video` instead, see [testing](testing.md). A clip runs in the browser of `imp test`, with
+WebGL 2 also on a machine with no GPU.
 
 ```js
 import { test } from 'imp/test'
