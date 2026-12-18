@@ -329,18 +329,23 @@ impl Definitions {
         function_id: oxc::semantic::NodeId,
         span: Span,
         hooks: &[&str],
-    ) -> Option<(&'a ObjectProperty<'a>, &'a ObjectExpression<'a>)> {
-        let AstKind::ObjectProperty(property) = ctx.parent(function_id) else {
-            return None;
+    ) -> Option<(String, &'a ObjectExpression<'a>)> {
+        // A hook is `setup: () => {}`, `setup: function () {}` or the method `setup() {}`.
+        let (key, property_id) = match ctx.parent(function_id) {
+            AstKind::ObjectProperty(property) if property.value.span() == span => {
+                (key_name(&property.key)?, property.node_id())
+            }
+            AstKind::ObjectMethodProperty(method)
+                if method.kind == ObjectMethodKind::Method && method.value.span == span =>
+            {
+                (key_name(&method.key)?, method.node_id())
+            }
+            _ => return None,
         };
-        if property.value.span() != span {
-            return None;
-        }
-        let key = property_key_name(property)?;
         if !hooks.contains(&key.as_str()) {
             return None;
         }
-        let AstKind::ObjectExpression(definition) = ctx.parent(property.node_id()) else {
+        let AstKind::ObjectExpression(definition) = ctx.parent(property_id) else {
             return None;
         };
         let AstKind::CallExpression(call) = ctx.parent(definition.node_id()) else {
@@ -350,7 +355,7 @@ impl Definitions {
             .arguments
             .iter()
             .any(|argument| argument.span() == definition.span);
-        (is_argument && self.is_definition_callee(&call.callee)).then_some((property, definition))
+        (is_argument && self.is_definition_callee(&call.callee)).then_some((key, definition))
     }
 }
 
@@ -1044,10 +1049,10 @@ fn on_remove_through_self(ctx: &Ctx, imports: &[&ImportDeclaration], definitions
                 info.span,
                 &["setup", "error", "onMount", "onRemove"],
             ) {
-                Some((property, definition)) => {
+                Some((hook, definition)) => {
                     let is_closed =
                         definition.properties.iter().all(|property| {
-                            matches!(property, ObjectPropertyKind::ObjectProperty(_))
+                            !matches!(property, ObjectPropertyKind::SpreadProperty(_))
                         }) && definition.properties.iter().any(|property| match property {
                             ObjectPropertyKind::ObjectProperty(property) => {
                                 property_key_name(property).as_deref() == Some("setup")
@@ -1057,11 +1062,15 @@ fn on_remove_through_self(ctx: &Ctx, imports: &[&ImportDeclaration], definitions
                                             | Expression::FunctionExpression(_)
                                     )
                             }
-                            _ => false,
+                            ObjectPropertyKind::MethodProperty(method) => {
+                                method.kind == ObjectMethodKind::Method
+                                    && key_name(&method.key).as_deref() == Some("setup")
+                            }
+                            ObjectPropertyKind::SpreadProperty(_) => false,
                         });
                     closed.insert(definition.span, is_closed);
                     Some(Frame {
-                        hook: property_key_name(property).unwrap_or_default(),
+                        hook,
                         definition: definition.span,
                         self_name: self_name_of(info.params),
                     })
@@ -1087,6 +1096,7 @@ fn on_remove_through_self(ctx: &Ctx, imports: &[&ImportDeclaration], definitions
                     AstKind::ObjectProperty(property) => {
                         property.key.span() == identifier.span && !property.shorthand
                     }
+                    AstKind::ObjectMethodProperty(method) => method.key.span() == identifier.span,
                     AstKind::ArrowFunctionExpression(_) | AstKind::Function(_) => true,
                     AstKind::CallExpression(call) => {
                         call.arguments
@@ -1462,10 +1472,7 @@ fn class_prop_names(value: &Expression) -> Vec<String> {
         Expression::ObjectExpression(object) => object
             .properties
             .iter()
-            .filter_map(|property| match property {
-                ObjectPropertyKind::ObjectProperty(property) => property_key_name(property),
-                ObjectPropertyKind::SpreadProperty(_) => None,
-            })
+            .filter_map(object_member_key_name)
             .collect(),
         _ => Vec::new(),
     }
@@ -1732,7 +1739,7 @@ fn no_root_query_in_setup(ctx: &Ctx, definitions: &Definitions) {
                     Some(BindingPattern::ObjectPattern(object)) => {
                         object.properties.iter().find_map(|property| {
                             let key = match &property.key {
-                                PropertyKey::StaticIdentifier(identifier) if !property.computed => {
+                                PropertyKey::StaticIdentifier(identifier) => {
                                     identifier.name.as_str()
                                 }
                                 _ => return None,
@@ -2129,7 +2136,7 @@ fn repeated_params<'a>(ctx: &Ctx, nodes: &ObjectExpression<'a>, above: &mut Vec<
         let ObjectPropertyKind::ObjectProperty(property) = property else {
             continue;
         };
-        if property.computed {
+        if property.key.is_computed() {
             continue;
         }
         let Some(name) = property.key.static_name() else {
@@ -2277,11 +2284,8 @@ fn has_spread(objects: &[&ObjectExpression]) -> bool {
 
 fn has_prop_key(objects: &[&ObjectExpression], keys: &[&str]) -> bool {
     objects.iter().any(|object| {
-        object.properties.iter().any(|property| match property {
-            ObjectPropertyKind::ObjectProperty(property) => {
-                property_key_name(property).is_some_and(|key| keys.contains(&key.as_str()))
-            }
-            _ => false,
+        object.properties.iter().any(|property| {
+            object_member_key_name(property).is_some_and(|key| keys.contains(&key.as_str()))
         })
     })
 }

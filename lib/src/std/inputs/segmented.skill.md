@@ -59,7 +59,7 @@ Rules an agent gets wrong:
 - imp warns about an unknown prop. It warns about a `size` outside the list and uses `'md'`.
 
 ```js
-import { luBold, luItalic } from 'imp/icons'
+import { luLetterB, luItalic } from 'imp/icons'
 
 form(
   { initialValues: { view: 'List', formats: [] }, onSubmit: save },
@@ -69,7 +69,7 @@ form(
     label: 'Format',
     multiple: true,
     options: [
-      { value: 'bold', label: 'Bold', icon: luBold },
+      { value: 'bold', label: 'Bold', icon: luLetterB },
       { value: 'italic', label: 'Italic', icon: luItalic },
     ],
   }),

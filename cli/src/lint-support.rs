@@ -180,15 +180,26 @@ pub fn identifier_name<'e>(expression: &'e Expression) -> Option<&'e str> {
     }
 }
 
-pub fn property_key_name(property: &ObjectProperty) -> Option<String> {
-    if property.computed {
-        return None;
-    }
-    match &property.key {
+/// The name of a key that is not computed: `a`, `"a"` or `1`, never `[a]` or `["a"]`.
+pub fn key_name(key: &PropertyKey) -> Option<String> {
+    match key {
         PropertyKey::StaticIdentifier(identifier) => Some(identifier.name.to_string()),
-        PropertyKey::StringLiteral(literal) => Some(literal.value.display().to_string()),
-        PropertyKey::NumericLiteral(literal) => Some(number_text(literal.value)),
+        PropertyKey::StaticStringLiteral(literal) => Some(literal.value.display().to_string()),
+        PropertyKey::StaticNumericLiteral(literal) => Some(number_text(literal.value)),
         _ => None,
+    }
+}
+
+pub fn property_key_name(property: &ObjectProperty) -> Option<String> {
+    key_name(&property.key)
+}
+
+/// The key name of a property or a method (`a: 1`, `a() {}`, `get a() {}`), never of a spread.
+pub fn object_member_key_name(property: &ObjectPropertyKind) -> Option<String> {
+    match property {
+        ObjectPropertyKind::ObjectProperty(property) => key_name(&property.key),
+        ObjectPropertyKind::MethodProperty(method) => key_name(&method.key),
+        ObjectPropertyKind::SpreadProperty(_) => None,
     }
 }
 
@@ -275,7 +286,11 @@ pub fn binding_names<'p>(
             }
         }
         BindingPattern::ArrayPattern(array) => {
-            for element in array.elements.iter().flatten() {
+            for element in array
+                .elements
+                .iter()
+                .filter_map(ArrayPatternElement::as_binding_pattern)
+            {
                 binding_names(element, into);
             }
             if let Some(rest) = &array.rest {

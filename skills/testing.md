@@ -260,6 +260,13 @@ For a CI with no network, set `IMP_BROWSER` to a browser in the image, or restor
 workspace, never at a new folder name: imp skips `.imp/` in lint, fmt and every project walk, and
 git ignores it. imp has no download mirror.
 
+On Ubuntu 23.10 and later, AppArmor stops the pinned Chrome from creating the user namespaces of its
+sandbox, and Chrome exits before the first test. imp prints what Chrome said and the fix, and never
+turns the sandbox off. On a CI runner, such as `ubuntu-latest` of GitHub Actions, add a step before
+the tests: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. On a desktop, the person
+adds the AppArmor profile from the docs (`docs/testing.md`, "The browser on Ubuntu"): never change
+the sysctl of their machine yourself.
+
 The test browser always has WebGL 2, also on a machine with no GPU, where it draws with a software
 GPU. Assert what is drawn, never timing: on software GL, `requestAnimationFrame` can stop for over
 500 ms.

@@ -62,6 +62,12 @@ jobs:
         with:
           path: .imp/cache/browser
           key: chrome-${{ steps.chrome.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+      # Ubuntu 23.10+ lets only a program with an AppArmor profile create the user namespaces of the
+      # Chrome sandbox, and the pinned Chrome has none (adr/pinned-test-browser.md). The runner is
+      # thrown away after the job.
+      - name: Allow the Chrome sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Use a time zone with daylight saving time
         if: runner.os == 'Windows'
         run: tzutil /s "Central European Standard Time"
@@ -221,6 +227,12 @@ jobs:
           sudo apt-get install -y chromium-browser
           chromium-browser --version
 
+      # Ubuntu 23.10+ lets only a program with an AppArmor profile create the user namespaces of the
+      # Chrome sandbox, and the pinned Chrome has none (adr/pinned-test-browser.md). The runner is
+      # thrown away after the job.
+      - name: Allow the Chrome sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Smoke test ${{ matrix.asset }}
         run: |
           binary="$PWD/${{ matrix.asset }}"

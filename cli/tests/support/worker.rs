@@ -154,7 +154,7 @@ impl Worker {
     }
 
     fn pump(&self) {
-        while self.runtime.execute_pending_job().unwrap_or(false) {}
+        let _ = self.context.with(|ctx| ctx.drain_jobs());
     }
 
     fn eval(&self, code: &str) -> String {

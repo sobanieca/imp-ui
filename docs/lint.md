@@ -536,7 +536,7 @@ error[imp/unknown-export]: 'luHome' is not exported by 'imp/icons' - no icon has
 
 ### `imp/icons-by-name`
 
-`imp/icons` holds the whole Lucide set. That is 1791 icons, and 434 kB of drawing data. An app pays
+`imp/icons` holds the whole Lucide set. That is 2199 icons, and 539 kB of drawing data. An app pays
 only for the icons that it names, because the build keeps each icon that it sees imported and drops
 the rest. See **[Standard components](std-components.md)**. Anything that takes the module as a
 whole defeats that. There are three such forms: a namespace import, an `export *` re-export and a
@@ -551,7 +551,7 @@ const set = await import('imp/icons')
 ```
 
 ```
-error[imp/icons-by-name]: 'import * as icons' reaches for the whole 'imp/icons' set (1791 icons) - the build drops only the icons an app never names, so import each one you draw: import { luHouse } from 'imp/icons'
+error[imp/icons-by-name]: 'import * as icons' reaches for the whole 'imp/icons' set (2199 icons) - the build drops only the icons an app never names, so import each one you draw: import { luHouse } from 'imp/icons'
  --> src/icons.js:1:8
 ```
 

@@ -374,75 +374,74 @@ impl Engine {
         let stopped_flag = stopped.clone();
         std::thread::spawn(move || {
             let shared = Rc::new(RefCell::new(Shared::default()));
-            let started =
-                (|| -> Result<(Runtime, Context, Persistent<Function<'static>>), String> {
-                    let runtime = Runtime::new().map_err(|error| error.to_string())?;
-                    let context = Context::full(&runtime).map_err(|error| error.to_string())?;
-                    let answer = context.with(|ctx| -> Result<_, String> {
-                        install_globals(&ctx, &shared).map_err(|error| message_of(&ctx, error))?;
-                        ctx.eval::<(), _>(source.as_str())
-                            .map_err(|error| message_of(&ctx, error))?;
-                        let input =
-                            Object::new(ctx.clone()).map_err(|error| message_of(&ctx, error))?;
-                        let modules: Value = ctx
-                            .globals()
-                            .get("__impMockModules")
-                            .map_err(|error| message_of(&ctx, error))?;
-                        input
-                            .set("modules", modules)
-                            .map_err(|error| message_of(&ctx, error))?;
-                        input
-                            .set("files", files.clone())
-                            .map_err(|error| message_of(&ctx, error))?;
-                        let replies = shared.clone();
-                        input
-                            .set(
-                                "reply",
-                                Function::new(ctx.clone(), move |id: u32, text: String| {
-                                    if let Some(reply) = replies.borrow_mut().replies.remove(&id) {
-                                        let parsed = serde_json::from_str(&text)
-                                            .map_err(|error| error.to_string());
-                                        let _ = reply.send(parsed);
-                                    }
-                                }),
-                            )
-                            .map_err(|error| message_of(&ctx, error))?;
-                        let problems = shared.clone();
-                        input
-                            .set(
-                                "report",
-                                Function::new(ctx.clone(), move |text: String| {
-                                    problems.borrow_mut().problems.push(text);
-                                }),
-                            )
-                            .map_err(|error| message_of(&ctx, error))?;
-                        let runtime_source = format!(
-                            "({})",
-                            crate::browser_script::function_source("mock-runtime.js")
-                        );
-                        let create: Function = ctx
-                            .eval(runtime_source.as_str())
-                            .map_err(|error| message_of(&ctx, error))?;
-                        let created: Object = create
-                            .call((input,))
-                            .map_err(|error| message_of(&ctx, error))?;
-                        let sources: Vec<String> = created
-                            .get("sources")
-                            .map_err(|error| message_of(&ctx, error))?;
-                        let problems: Vec<String> = created
-                            .get("problems")
-                            .map_err(|error| message_of(&ctx, error))?;
-                        let answer: Function = created
-                            .get("answer")
-                            .map_err(|error| message_of(&ctx, error))?;
-                        Ok((sources, problems, Persistent::save(&ctx, answer)))
-                    });
-                    let (sources, problems, answer) = answer?;
-                    run_jobs(&runtime)?;
-                    let _ = ready_sender.send(Ok((sources, problems)));
-                    Ok((runtime, context, answer))
-                })();
-            let (runtime, context, answer) = match started {
+            let started = (|| -> Result<(Context, Persistent<Function<'static>>), String> {
+                let runtime = Runtime::new().map_err(|error| error.to_string())?;
+                let context = Context::full(&runtime).map_err(|error| error.to_string())?;
+                let answer = context.with(|ctx| -> Result<_, String> {
+                    install_globals(&ctx, &shared).map_err(|error| message_of(&ctx, error))?;
+                    ctx.eval::<(), _>(source.as_str())
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let input =
+                        Object::new(ctx.clone()).map_err(|error| message_of(&ctx, error))?;
+                    let modules: Value = ctx
+                        .globals()
+                        .get("__impMockModules")
+                        .map_err(|error| message_of(&ctx, error))?;
+                    input
+                        .set("modules", modules)
+                        .map_err(|error| message_of(&ctx, error))?;
+                    input
+                        .set("files", files.clone())
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let replies = shared.clone();
+                    input
+                        .set(
+                            "reply",
+                            Function::new(ctx.clone(), move |id: u32, text: String| {
+                                if let Some(reply) = replies.borrow_mut().replies.remove(&id) {
+                                    let parsed = serde_json::from_str(&text)
+                                        .map_err(|error| error.to_string());
+                                    let _ = reply.send(parsed);
+                                }
+                            }),
+                        )
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let problems = shared.clone();
+                    input
+                        .set(
+                            "report",
+                            Function::new(ctx.clone(), move |text: String| {
+                                problems.borrow_mut().problems.push(text);
+                            }),
+                        )
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let runtime_source = format!(
+                        "({})",
+                        crate::browser_script::function_source("mock-runtime.js")
+                    );
+                    let create: Function = ctx
+                        .eval(runtime_source.as_str())
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let created: Object = create
+                        .call((input,))
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let sources: Vec<String> = created
+                        .get("sources")
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let problems: Vec<String> = created
+                        .get("problems")
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let answer: Function = created
+                        .get("answer")
+                        .map_err(|error| message_of(&ctx, error))?;
+                    Ok((sources, problems, Persistent::save(&ctx, answer)))
+                });
+                let (sources, problems, answer) = answer?;
+                run_jobs(&context)?;
+                let _ = ready_sender.send(Ok((sources, problems)));
+                Ok((context, answer))
+            })();
+            let (context, answer) = match started {
                 Ok(started) => started,
                 Err(failure) => {
                     let _ = ready_sender.send(Err(failure));
@@ -511,7 +510,7 @@ impl Engine {
                     }
                     Err(RecvTimeoutError::Disconnected) => return,
                 };
-                if let Err(failure) = outcome.and_then(|_| run_jobs(&runtime)) {
+                if let Err(failure) = outcome.and_then(|_| run_jobs(&context)) {
                     stop(failure);
                     return;
                 }

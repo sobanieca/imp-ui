@@ -250,10 +250,10 @@ fn is_getter_or_setter<'a>(
             )),
             _ => None,
         },
-        AstKind::ObjectProperty(property) => match property.kind {
-            PropertyKind::Get => Some(("get", property_key_name(property).unwrap_or_default())),
-            PropertyKind::Set => Some(("set", property_key_name(property).unwrap_or_default())),
-            PropertyKind::Init => None,
+        AstKind::ObjectMethodProperty(method) => match method.kind {
+            ObjectMethodKind::Get => Some(("get", key_name(&method.key).unwrap_or_default())),
+            ObjectMethodKind::Set => Some(("set", key_name(&method.key).unwrap_or_default())),
+            ObjectMethodKind::Method => None,
         },
         _ => None,
     }
@@ -1258,19 +1258,29 @@ pub fn run(ctx: &Ctx) {
             AstKind::ObjectExpression(object) => {
                 let mut seen: HashMap<(String, &'static str), ()> = HashMap::new();
                 for property in &object.properties {
-                    let ObjectPropertyKind::ObjectProperty(property) = property else {
-                        continue;
-                    };
-                    let Some(key) = property_key_name(property) else {
-                        continue;
-                    };
-                    if key == "__proto__" && !property.shorthand && !property.method {
-                        continue;
-                    }
-                    let kind = match property.kind {
-                        PropertyKind::Get => "get",
-                        PropertyKind::Set => "set",
-                        PropertyKind::Init => "init",
+                    let (key, kind, span) = match property {
+                        ObjectPropertyKind::ObjectProperty(property) => {
+                            let Some(key) = property_key_name(property) else {
+                                continue;
+                            };
+                            // `__proto__: a` sets the prototype, so it is no key of the object.
+                            if key == "__proto__" && !property.shorthand {
+                                continue;
+                            }
+                            (key, "init", property.span)
+                        }
+                        ObjectPropertyKind::MethodProperty(method) => {
+                            let Some(key) = key_name(&method.key) else {
+                                continue;
+                            };
+                            let kind = match method.kind {
+                                ObjectMethodKind::Get => "get",
+                                ObjectMethodKind::Set => "set",
+                                ObjectMethodKind::Method => "init",
+                            };
+                            (key, kind, method.span)
+                        }
+                        ObjectPropertyKind::SpreadProperty(_) => continue,
                     };
                     let conflicts = match kind {
                         "init" => {
@@ -1284,11 +1294,7 @@ pub fn run(ctx: &Ctx) {
                         }
                     };
                     if conflicts {
-                        ctx.report(
-                            "no-dupe-keys",
-                            property.span,
-                            format!("Duplicate key '{key}'."),
-                        );
+                        ctx.report("no-dupe-keys", span, format!("Duplicate key '{key}'."));
                     }
                     seen.insert((key, kind), ());
                 }
@@ -1299,7 +1305,8 @@ pub fn run(ctx: &Ctx) {
                     let ClassElement::MethodDefinition(method) = element else {
                         continue;
                     };
-                    if method.kind == MethodDefinitionKind::Constructor || method.computed {
+                    if method.kind == MethodDefinitionKind::Constructor || method.key.is_computed()
+                    {
                         continue;
                     }
                     let Some(name) = method.key.static_name() else {

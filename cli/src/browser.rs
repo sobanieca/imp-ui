@@ -4,6 +4,7 @@ use crate::http_client::{get, sha256_hex};
 use crate::logger;
 use anyhow::{Result, anyhow, bail};
 use serde_json::json;
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -11,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-pub const CHROME_VERSION: &str = "156.0.8078.47";
+pub const CHROME_VERSION: &str = "159.0.8154.112";
 
 struct Build {
     platform: &'static str,
@@ -25,12 +26,12 @@ fn current_build() -> Option<Build> {
     Some(match (std::env::consts::OS, std::env::consts::ARCH) {
         ("linux", "x86_64") if Path::new(GLIBC_LOADER).is_file() => Build {
             platform: "linux64",
-            sha256: "e6c94490f0b6b337225aeb2d2a5034858516b7017356980ba94f5176d8774a50",
+            sha256: "6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb",
             executable: &["chrome-linux64", "chrome"],
         },
         ("macos", "aarch64") => Build {
             platform: "mac-arm64",
-            sha256: "ad7f2b49a4dc679af286b1b1b386670d93ca7868079f69012d21ba0ac8293df3",
+            sha256: "5e17989f49537c43cc79c976d395f59fdae24d3e5c819922fd7ead662d9ad743",
             executable: &[
                 "chrome-mac-arm64",
                 "Google Chrome for Testing.app",
@@ -41,7 +42,7 @@ fn current_build() -> Option<Build> {
         },
         ("macos", "x86_64") => Build {
             platform: "mac-x64",
-            sha256: "5a38b8e3d621514fff0775dcae678a152ce378890188c88eef79fc97aa59fccd",
+            sha256: "01d22a50096e9d46979845ec0b71ae54c2bc13334a474575ef7c7bd3f6c3a2dd",
             executable: &[
                 "chrome-mac-x64",
                 "Google Chrome for Testing.app",
@@ -52,7 +53,7 @@ fn current_build() -> Option<Build> {
         },
         ("windows", "x86_64") => Build {
             platform: "win64",
-            sha256: "a4e0d57245e167e98a9d465af1e3774d2b4ec9f04e483d19bcd97a6f63cf46dd",
+            sha256: "15213afbf51b58d415731ad42d53fac7e2151b534c4325c2b14c5899e9ca9f31",
             executable: &["chrome-win64", "chrome.exe"],
         },
         _ => return None,
@@ -246,7 +247,20 @@ pub struct Chrome {
     child: Child,
     profile: PathBuf,
     endpoint: Arc<(Mutex<Option<String>>, Condvar)>,
+    /// The last lines Chrome wrote to stderr, to explain why it stopped.
+    stderr_tail: Arc<Mutex<VecDeque<String>>>,
 }
+
+const STDERR_TAIL_LINES: usize = 8;
+
+/// Ubuntu 23.10+ lets a program create a user namespace, which the Chrome sandbox needs, only
+/// when an AppArmor profile allows it. The Chrome for Testing build has no such profile.
+fn user_namespaces_restricted() -> bool {
+    std::fs::read_to_string("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+        .is_ok_and(|value| value.trim() == "1")
+}
+
+const SANDBOX_HINT: &str = "This Linux lets only programs with an AppArmor profile create the user namespaces of the Chrome sandbox (Ubuntu 23.10 and later). Give the browser of imp a profile, see https://imp-ui.com/docs/testing#the-browser-on-ubuntu, or on a throwaway CI machine run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0";
 
 fn running_as_root() -> bool {
     #[cfg(unix)]
@@ -317,14 +331,22 @@ impl Chrome {
             )
         })?;
         let endpoint = Arc::new((Mutex::new(None), Condvar::new()));
+        let stderr_tail = Arc::new(Mutex::new(VecDeque::new()));
         let stderr = child.stderr.take().unwrap();
         let shared = endpoint.clone();
+        let tail = stderr_tail.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                 if let Some(index) = line.find("ws://") {
                     let (lock, ready) = &*shared;
                     *lock.lock().unwrap() = Some(line[index..].trim().to_string());
                     ready.notify_all();
+                } else if !line.trim().is_empty() {
+                    let mut tail = tail.lock().unwrap();
+                    if tail.len() == STDERR_TAIL_LINES {
+                        tail.pop_front();
+                    }
+                    tail.push_back(line);
                 }
             }
         });
@@ -332,6 +354,7 @@ impl Chrome {
             child,
             profile,
             endpoint,
+            stderr_tail,
         })
     }
 
@@ -351,6 +374,28 @@ impl Chrome {
     pub fn exited(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(Some(_)))
     }
+
+    /// `what` went wrong, with what Chrome said last and, when the sandbox could not start, how
+    /// to let it.
+    pub fn failure_report(&self, what: &str) -> String {
+        let tail = self.stderr_tail.lock().unwrap();
+        let mut report = what.to_string();
+        if !tail.is_empty() {
+            report.push_str(" - the browser said:");
+            for line in tail.iter() {
+                report.push_str("\n  ");
+                report.push_str(line);
+            }
+        }
+        let sandbox = tail
+            .iter()
+            .any(|line| line.to_lowercase().contains("sandbox"));
+        if sandbox && !running_as_root() && user_namespaces_restricted() {
+            report.push('\n');
+            report.push_str(SANDBOX_HINT);
+        }
+        report
+    }
 }
 
 impl Drop for Chrome {
@@ -367,7 +412,7 @@ impl Drop for Chrome {
 }
 
 pub trait RunnerPage {
-    fn failure(&mut self) -> Option<&'static str>;
+    fn failure(&mut self) -> Option<String>;
 }
 
 const BROWSER_EXITED: &str = "the browser exited before the tests finished";
@@ -375,8 +420,8 @@ const PAGE_CRASHED: &str = "the page crashed before the tests finished";
 const DEVTOOLS_TIMEOUT: Duration = Duration::from_secs(30);
 
 impl RunnerPage for Chrome {
-    fn failure(&mut self) -> Option<&'static str> {
-        self.exited().then_some(BROWSER_EXITED)
+    fn failure(&mut self) -> Option<String> {
+        self.exited().then(|| self.failure_report(BROWSER_EXITED))
     }
 }
 
@@ -402,9 +447,9 @@ fn text_field(value: &serde_json::Value, key: &str) -> Result<String> {
 impl UnitBrowser {
     pub fn launch(executable: &Path) -> Result<UnitBrowser> {
         let chrome = Chrome::launch(executable, "about:blank")?;
-        let endpoint = chrome
-            .endpoint(DEVTOOLS_TIMEOUT)
-            .ok_or_else(|| anyhow!("the browser did not open its DevTools port"))?;
+        let endpoint = chrome.endpoint(DEVTOOLS_TIMEOUT).ok_or_else(|| {
+            anyhow!(chrome.failure_report("the browser did not open its DevTools port"))
+        })?;
         Ok(UnitBrowser {
             cdp: Cdp::connect(&endpoint)?,
             chrome: Mutex::new(chrome),
@@ -462,14 +507,15 @@ impl UnitBrowser {
 }
 
 impl RunnerPage for IsolatedPage<'_> {
-    fn failure(&mut self) -> Option<&'static str> {
+    fn failure(&mut self) -> Option<String> {
         if !self.browser.alive() {
-            return Some(BROWSER_EXITED);
+            let chrome = self.browser.chrome.lock().unwrap();
+            return Some(chrome.failure_report(BROWSER_EXITED));
         }
         self.browser
             .cdp
             .crashed(&self.target)
-            .then_some(PAGE_CRASHED)
+            .then(|| PAGE_CRASHED.to_string())
     }
 }
 

@@ -8,7 +8,7 @@ icon(luUser)
 icon(luUser, { size: 'lg', color: 'primary', label: 'Account' })
 ```
 
-`imp/icons` exports Lucide 1.38.0 as one plain-data name per icon. There are 1791 names. An icon is
+`imp/icons` exports Lucide 1.94.0 as one plain-data name per icon. There are 2199 names. An icon is
 the list of shapes that draws it, for example
 `[['path', { d: '...' }], ['circle', { cx: '12', ... }]]`. The shapes sit on a 24x24 grid and take
 the current colour. Only `icon` renders them.
@@ -22,7 +22,7 @@ The export name is `lu` plus the Lucide icon name in PascalCase.
 | `house`        | `luHouse`       |
 | `user-round`   | `luUserRound`   |
 | `chart-column` | `luChartColumn` |
-| `trash-2`      | `luTrash2`      |
+| `calendar-1`   | `luCalendar1`   |
 
 Search the set at <https://lucide.dev/icons>. Read the name of the icon off the page and add the
 prefix. There is one style. Lucide has no filled variant, no outline variant and no brand logo.
@@ -43,7 +43,7 @@ Rules an agent gets wrong:
 
 - **Never write `import * as icons from 'imp/icons'`, and never index the module.** imp carries each
   name on its own and drops every name that you do not import. A namespace import or a computed
-  lookup pins all 1791 icons into the app. For that reason there is no `icon('house')` string form.
+  lookup pins all 2199 icons into the app. For that reason there is no `icon('house')` string form.
   A namespace import, an `export *` re-export or a dynamic `import()` of `imp/icons` is an
   `imp/icons-by-name` lint error.
 - **An old name is not the new name.** Lucide renames an icon between releases, and imp ships one

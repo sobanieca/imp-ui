@@ -68,23 +68,17 @@ pub fn install_console(ctx: &Ctx<'_>, prefix: &'static str) -> rquickjs::Result<
     ctx.globals().set("console", console)
 }
 
-pub fn run_jobs(runtime: &Runtime) -> Result<(), String> {
-    loop {
-        match runtime.execute_pending_job() {
-            Ok(true) => continue,
-            Ok(false) => return Ok(()),
-            Err(exception) => {
-                let message = exception.0.with(|ctx| {
-                    let thrown = ctx.catch();
-                    thrown
-                        .as_object()
-                        .and_then(|object| object.get::<_, String>("message").ok())
-                        .unwrap_or_else(|| format!("{thrown:?}"))
-                });
-                return Err(message);
-            }
-        }
-    }
+pub fn run_jobs(context: &Context) -> Result<(), String> {
+    context.with(|ctx| {
+        ctx.drain_jobs()
+            .map_err(|failure| match failure.into_value(&ctx) {
+                Ok(thrown) => thrown
+                    .as_object()
+                    .and_then(|object| object.get::<_, String>("message").ok())
+                    .unwrap_or_else(|| format!("{thrown:?}")),
+                Err(error) => error.to_string(),
+            })
+    })
 }
 
 const ABSENT_WEB_APIS: &str = "for (const name of ['URL', 'URLSearchParams']) {\n  globalThis[name] = class {\n    constructor() {\n      throw new TypeError(`${name} is not available while imp reads a module outside a page`)\n    }\n  }\n}\n";
@@ -117,6 +111,6 @@ pub fn evaluate(
             .call::<_, String>((argument,))
             .map_err(|error| message_of(&ctx, error))
     })?;
-    run_jobs(&runtime)?;
+    run_jobs(&context)?;
     Ok(result)
 }

@@ -1,4 +1,4 @@
-// puppeteer-core@25.16.0
+// puppeteer-core@26.3.0
 import{ChromeReleaseChannel as e}from"@puppeteer/browsers";
 /**
 * @license

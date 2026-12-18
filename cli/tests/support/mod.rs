@@ -570,7 +570,7 @@ pub fn run_module_probe(root: &Path, probe: &str) -> String {
     if let Some(failure) = failure {
         return failure;
     }
-    while runtime.execute_pending_job().unwrap_or(false) {}
+    let _ = context.with(|ctx| ctx.drain_jobs());
     context.with(|ctx| {
         ctx.globals()
             .get::<_, Option<String>>("__probe")

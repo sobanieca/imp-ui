@@ -239,7 +239,7 @@ icon(luTrash, { size: 'sm', color: 'danger', label: 'Delete invoice' })
 | `color` | a theme colour name, or `'current'`       | `'current'` | `'primary'`, `'danger'`, any palette hue    |
 | `label` | string - **live**                         | -           | Names the icon; without it it is decorative |
 
-**imp contains the whole of Lucide.** `imp/icons` holds 1791 icons. Each name is `lu` plus the
+**imp contains the whole of Lucide.** `imp/icons` holds 2199 icons. Each name is `lu` plus the
 Lucide name in PascalCase. The icon is an imported name, not a string. So the bundle carries only
 the icons that you draw. Never write `import * as icons from 'imp/icons'`. [icons](icons.md) gives
 the naming scheme and the licence obligation.

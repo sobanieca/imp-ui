@@ -66,7 +66,7 @@ fn property_of<'a, 'b>(
         .iter()
         .find_map(|property| match property {
             ObjectPropertyKind::ObjectProperty(property)
-                if !property.computed && property_key_name(property).as_deref() == Some(name) =>
+                if property_key_name(property).as_deref() == Some(name) =>
             {
                 Some(&**property)
             }
@@ -523,9 +523,6 @@ pub fn scan_groups_module(source: &str) -> Option<Vec<(String, Option<String>)>>
         let ObjectPropertyKind::ObjectProperty(property) = property else {
             continue;
         };
-        if property.computed {
-            continue;
-        }
         let Some(key) = property_key_name(property) else {
             continue;
         };

@@ -1,7 +1,7 @@
 use crate::workspace::repo_root;
 use imp::bundler::{Assets, Format, ImpLibrary, LegalComments, Options, bundle};
 
-pub const PUPPETEER_VERSION: &str = "25.16.0";
+pub const PUPPETEER_VERSION: &str = "26.3.0";
 
 pub fn puppeteer() -> anyhow::Result<()> {
     let root = repo_root();
@@ -76,7 +76,7 @@ pub fn puppeteer() -> anyhow::Result<()> {
     Ok(())
 }
 
-const LUCIDE_VERSION: &str = "1.38.0";
+const LUCIDE_VERSION: &str = "1.94.0";
 
 fn pascal_case(name: &str) -> String {
     name.split('-')

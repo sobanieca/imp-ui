@@ -654,6 +654,37 @@ build for Linux on arm64. The Linux build needs glibc, so on Alpine or another m
 install Chromium with the package manager of the system, for example `apk add chromium`. imp then
 finds it.
 
+### The browser on Ubuntu
+
+Chrome keeps each page in a sandbox, so a page that breaks into the browser cannot reach your files.
+On Linux, the sandbox needs user namespaces. Ubuntu 23.10 and later let a program create one only
+when an AppArmor profile allows it. The installed Google Chrome has such a profile, and the pinned
+Chrome build of imp does not. There, Chrome stops before the first test, and imp prints what Chrome
+said and how to fix it. imp does not turn the sandbox off.
+
+On your own machine, give the browser of imp a profile once. Write it to
+`/etc/apparmor.d/imp-chrome`:
+
+```
+abi <abi/4.0>,
+include <tunables/global>
+
+profile imp-chrome @{HOME}/.imp/browser/chrome-*/chrome-linux64/chrome flags=(unconfined) {
+  userns,
+
+  include if exists <local/imp-chrome>
+}
+```
+
+Then load it with `sudo apparmor_parser -r /etc/apparmor.d/imp-chrome`. The path covers every
+version that imp pins. When `IMP_CACHE_DIR` moves the cache, put that path in place of
+`@{HOME}/.imp`.
+
+On a CI runner, which the CI throws away after the job, allow user namespaces for the whole machine
+in a step before the tests: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. The
+runners of GitHub Actions run Ubuntu 24.04, so every job there that runs `imp test` or `imp clip`
+needs this step. The examples below have it.
+
 ### WebGL
 
 The test browser always has WebGL and WebGL 2. On a machine with a GPU, it draws on the GPU. On a
@@ -725,6 +756,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: imp test --unit
 
   discover:
@@ -745,6 +777,7 @@ jobs:
         spec: ${{ fromJson(needs.discover.outputs.specs) }}
     steps:
       - uses: actions/checkout@v4
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: imp test ${{ matrix.spec }}
 ```
 
@@ -772,6 +805,7 @@ jobs:
         with:
           path: .imp/cache/browser
           key: imp-browser-${{ steps.imp.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: imp test --e2e
 ```
 

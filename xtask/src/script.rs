@@ -104,7 +104,9 @@ pub fn call_export(
     if let Some(failure) = failure {
         return Err(anyhow!("{}: {failure}", posix(module)));
     }
-    while runtime.execute_pending_job().unwrap_or(false) {}
+    context
+        .with(|ctx| ctx.drain_jobs())
+        .map_err(|failure| anyhow!("{}: {failure}", posix(module)))?;
     let result = context.with(|ctx| ctx.globals().get::<_, Option<String>>("__result"));
     let result = result?.ok_or_else(|| anyhow!("{} returned nothing", posix(module)))?;
     Ok(serde_json::from_str(&result)?)

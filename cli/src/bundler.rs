@@ -867,6 +867,7 @@ impl ImpPlugin {
                             name: name.clone(),
                             original_file_name: Some(id.to_string()),
                             file_name: None,
+                            immutable: false,
                             source: StrOrBytes::Bytes(bytes),
                         },
                         None,
@@ -953,12 +954,14 @@ impl Plugin for ImpPlugin {
     fn resolve_id_meta(&self) -> Option<PluginHookMeta> {
         Some(PluginHookMeta {
             order: Some(PluginOrder::Pre),
+            ..Default::default()
         })
     }
 
     fn load_meta(&self) -> Option<PluginHookMeta> {
         Some(PluginHookMeta {
             order: Some(PluginOrder::Pre),
+            ..Default::default()
         })
     }
 

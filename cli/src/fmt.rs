@@ -28,6 +28,9 @@ pub struct Formatter {
     yaml: pretty_yaml::config::FormatOptions,
     sql: lax_sql::configuration::Configuration,
     line_width: u32,
+    /// The memory dprint formats JSON and Markdown in, kept for the next file.
+    json_memory: dprint_plugin_json::FormatMemory,
+    markdown_memory: dprint_plugin_markdown::ArenaPool,
 }
 
 fn number(config: &Config, key: &str) -> Option<f64> {
@@ -118,6 +121,8 @@ impl Formatter {
             yaml,
             sql,
             line_width,
+            json_memory: Default::default(),
+            markdown_memory: Default::default(),
         }
     }
 
@@ -141,7 +146,9 @@ impl Formatter {
             ..self.script.clone()
         };
         let allocator = Allocator::default();
-        let formatted = oxc_formatter::format(&allocator, &source, source_type, options)
+        let source = oxc_formatter::Source::from_str(&source, source_type, &allocator);
+        let formatted = oxc_formatter::format(source, options)
+            .result
             .map_err(|error| anyhow!("{error}"))?
             .print()
             .map_err(|error| anyhow!("{error}"))?
@@ -187,9 +194,11 @@ impl Formatter {
                 };
                 malva::format_text(text, syntax, &options).ok()
             }
-            "json" | "jsonc" => dprint_plugin_json::format_text(&path, text, &self.json)
-                .ok()
-                .flatten(),
+            "json" | "jsonc" => {
+                dprint_plugin_json::format_text(&path, text, &self.json, &self.json_memory)
+                    .ok()
+                    .flatten()
+            }
             _ => None,
         };
         match formatted {
@@ -219,10 +228,15 @@ impl Formatter {
         let extension = crate::paths::extension(path);
         let formatted = match extension.as_str() {
             "js" | "mjs" | "cjs" => Some(self.format_script(&extension, text, self.line_width)?),
-            "json" | "jsonc" => dprint_plugin_json::format_text(path, text, &self.json)
-                .map_err(|error| anyhow!("{error}"))?,
-            "md" | "markdown" => {
-                dprint_plugin_markdown::format_text(text, &self.markdown, |tag, code, width| {
+            "json" | "jsonc" => {
+                dprint_plugin_json::format_text(path, text, &self.json, &self.json_memory)
+                    .map_err(|error| anyhow!("{error}"))?
+            }
+            "md" | "markdown" => dprint_plugin_markdown::format_text(
+                text,
+                &self.markdown,
+                &self.markdown_memory,
+                |tag, code, width| {
                     let Some(extension) = Self::code_block_extension(tag) else {
                         return Ok(None);
                     };
@@ -232,9 +246,9 @@ impl Formatter {
                     } else {
                         Some(formatted.into_owned())
                     })
-                })
-                .map_err(|error| anyhow!("{error}"))?
-            }
+                },
+            )
+            .map_err(|error| anyhow!("{error}"))?,
             "css" | "scss" | "sass" | "less" => Some(self.format_css(text, &extension)?),
             "html" | "svg" | "xml" => {
                 let language = if extension == "html" {

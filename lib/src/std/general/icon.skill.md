@@ -39,7 +39,7 @@ Rules an agent gets wrong:
 
 - **The icon is an imported name, not a string.** `icon('home')` draws nothing and logs an error.
   Import `luHouse` from `imp/icons` and pass the value. The bundler then ships that one drawing.
-- **Never write `import * as icons from 'imp/icons'`.** A namespace import pins all 1791 icons into
+- **Never write `import * as icons from 'imp/icons'`.** A namespace import pins all 2199 icons into
   the app. Import each name.
 - **A decorative icon takes no `label`.** Name an icon-only control on the **control** itself, with
   `button({ label })`. Do not name the icon inside it.

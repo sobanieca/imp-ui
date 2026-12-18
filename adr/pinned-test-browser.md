@@ -10,13 +10,19 @@ test or a clip cannot reach the real app.
 A test on a Debian cloud VM with no GPU showed this:
 
 - Google Chrome 159 of the system gave no WebGL 2 with the flags of imp.
-- Chrome for Testing 156, the build that imp pins, gave WebGL 2 through SwiftShader, the software
-  GPU of Chrome, with no extra flag.
+- Chrome for Testing 156, the build that imp pinned then, gave WebGL 2 through SwiftShader, the
+  software GPU of Chrome, with no extra flag.
 - With `--enable-unsafe-swiftshader`, both builds gave WebGL 2. `--use-angle=swiftshader` and
   `--ignore-gpu-blocklist` changed nothing.
 
 imp used an installed Chrome before the pinned build. So the result of a test depended on the
 Chrome version of each machine.
+
+On Linux, the Chrome sandbox needs unprivileged user namespaces. Ubuntu 23.10 and later, and with
+them the `ubuntu-latest` runners of GitHub Actions, allow them only to a program with an AppArmor
+profile. The installed Google Chrome brings one. A Chrome for Testing build in `~/.imp/browser/`
+has none, so it stops at start with "No usable sandbox". The first CI run of the pinned build
+failed every Linux browser test this way, with only "the browser exited" to show for it.
 
 ## Decision
 
@@ -32,6 +38,15 @@ Chrome version of each machine.
 - **imp always starts the browser with `--enable-unsafe-swiftshader`.** The flag permits SwiftShader
   only as a fallback. A machine with a GPU still draws on its GPU. So there is no `imp.json` key for
   it. The flag is in `Chrome::launch`, so `imp test` and `imp clip` get it both.
+- **imp keeps the sandbox on, and explains a browser that cannot start it.** imp passes
+  `--no-sandbox` only when it runs as root, where Chrome refuses to start otherwise. It keeps the
+  last lines that Chrome writes to stderr. When Chrome exits or opens no DevTools port, the error
+  shows them. When they name the sandbox and
+  `/proc/sys/kernel/apparmor_restrict_unprivileged_userns` is `1`, it adds the two fixes: an
+  AppArmor profile for the pinned build on a desktop (`docs/testing.md`), or
+  `sysctl kernel.apparmor_restrict_unprivileged_userns=0` on a CI runner. imp does not turn the
+  sandbox off on its own, because the pinned build ages and gets known bugs while it is pinned,
+  and `--enable-unsafe-swiftshader` adds to what a page can attack.
 - **A sealed CI needs no network for the browser.** `IMP_CACHE_DIR` moves the cache folder, so a CI
   can restore a cached folder that already holds the browser. `test.browser` and `IMP_BROWSER` point
   at a browser that the image of the CI already has. imp adds no download mirror, because a mirror
@@ -50,5 +65,7 @@ Chrome version of each machine.
 - Software WebGL is slow. A 1080p video frame can block a buffer swap for over 500 ms, and
   `requestAnimationFrame` stops for that time. A test of what is drawn is reliable there. A test of
   timing, such as a frame rate, is not.
+- On Ubuntu 23.10 and later, a person adds the AppArmor profile once, and a CI job runs the
+  `sysctl` step before the tests. The examples of the docs and the CI of imp have that step.
 - A CLI test (`test-webgl`) draws one pixel with WebGL 2 in the test browser, so a Chrome update
   that drops the fallback fails the tests.

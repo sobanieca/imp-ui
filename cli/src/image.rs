@@ -19,7 +19,7 @@ pub fn data_uri(media_type: &str, bytes: &[u8]) -> String {
 
 pub fn render_svg(svg: &str, fit_to_width: u32) -> Result<Vec<u8>> {
     let options = resvg::usvg::Options::default();
-    let tree = resvg::usvg::Tree::from_str(svg, &options)
+    let tree = resvg::usvg::Tree::from_str(svg, &options, &resvg::usvg::Resolvers::default())
         .map_err(|error| anyhow!("could not read the SVG - {error}"))?;
     let size = tree.size();
     let scale = fit_to_width as f32 / size.width();

@@ -1,7 +1,7 @@
-// puppeteer-core@25.16.0
+// puppeteer-core@26.3.0
 /**
 * @license
 * Copyright 2025 Google Inc.
 * SPDX-License-Identifier: Apache-2.0
 */
-const e=`25.16.0`;export{e as t};
+const e=`26.3.0`;export{e as t};
