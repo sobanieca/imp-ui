@@ -254,21 +254,22 @@ pub fn resolve_browser(configured: Option<&str>) -> Result<PathBuf> {
         }
         return Ok(path);
     }
-    if let Some(build) = current_build() {
-        let executable = match find_cached_browser() {
-            Some(found) => found,
-            None => download_browser(build)?,
-        };
-        grant_sandbox_access(&browser_cache_directory()?);
-        return Ok(executable);
+    if let Some(found) = find_system_browser() {
+        return Ok(found);
     }
-    find_system_browser().ok_or_else(|| {
+    let build = current_build().ok_or_else(|| {
         anyhow!(
-            "no managed browser build for {}-{} and no Chrome or Chromium on this machine - install one, or set \"test\": {{ \"browser\": \"<path>\" }} in imp.json",
+            "no Chrome or Chromium on this machine, and no Chrome build to download for {}-{} - install one, or set \"test\": {{ \"browser\": \"<path>\" }} in imp.json",
             std::env::consts::OS,
             std::env::consts::ARCH
         )
-    })
+    })?;
+    let executable = match find_cached_browser() {
+        Some(found) => found,
+        None => download_browser(build)?,
+    };
+    grant_sandbox_access(&browser_cache_directory()?);
+    Ok(executable)
 }
 
 const WINDOW_WIDTH: u32 = 800;
@@ -285,13 +286,14 @@ pub struct Chrome {
 const STDERR_TAIL_LINES: usize = 8;
 
 /// Ubuntu 23.10+ lets a program create a user namespace, which the Chrome sandbox needs, only
-/// when an AppArmor profile allows it. The Chrome for Testing build has no such profile.
+/// when an AppArmor profile allows it. An installed Google Chrome brings one, the Chrome for
+/// Testing build that imp downloads has none.
 fn user_namespaces_restricted() -> bool {
     std::fs::read_to_string("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
         .is_ok_and(|value| value.trim() == "1")
 }
 
-const SANDBOX_HINT: &str = "This Linux lets only programs with an AppArmor profile create the user namespaces of the Chrome sandbox (Ubuntu 23.10 and later). Give the browser of imp a profile, see https://imp-ui.com/docs/testing#the-browser-on-ubuntu, or on a throwaway CI machine run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0";
+const SANDBOX_HINT: &str = "This Linux lets only programs with an AppArmor profile create the user namespaces of the Chrome sandbox (Ubuntu 23.10 and later), and the Chrome that imp downloaded has none. Install Google Chrome, which brings its profile, or give the browser of imp a profile, see https://imp-ui.com/docs/testing#the-browser-on-ubuntu";
 
 fn running_as_root() -> bool {
     #[cfg(unix)]

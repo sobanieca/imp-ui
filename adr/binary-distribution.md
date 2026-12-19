@@ -87,11 +87,11 @@ mirrors the release mechanism of jsonr.
 - A release is fully automated from one change to the version in the root `Cargo.toml`. Nobody can forget to
   tag, or to build a platform. A push with no change of the version does not release again by
   mistake.
-- One Linux binary per architecture runs on every distribution, also on Alpine. The pinned Chrome
-  build for `linux64` needs glibc. So on a musl distribution, `imp test` needs a Chromium from the
-  package manager of the system.
-- The CLI fails immediately, with a clear message, on a platform that has no binary. The e2e tests on Windows use the pinned Chrome build for
-  `win64`, on both architectures.
+- One Linux binary per architecture runs on every distribution, also on Alpine. `imp test` uses the
+  installed Chrome or Chromium. The Chrome build that imp downloads where none is installed needs
+  glibc, so on a musl distribution `imp test` needs a Chromium from the package manager.
+- The CLI fails immediately, with a clear message, on a platform that has no binary. The e2e tests
+  on Windows use the installed Chrome or Edge, on both architectures.
 - The CI of every push takes longer, because the tests run twice.
 - A release needs six runners, two of them macOS and two of them Windows. When GitHub retires a
   runner image, the build job for that target fails, and no release ships until the workflow names a

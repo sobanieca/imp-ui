@@ -45,8 +45,8 @@ readable bundles, without minification, so the function names are real.
 
 The results folder is not committed. Copy a table into this file when a run becomes a reference.
 
-A run needs Chrome. The suite finds the browser the same way `imp test --e2e` does, and it downloads
-a pinned Chrome for Testing when the machine has none. The React and Vue apps import `npm:`
+A run needs Chrome. The suite finds the browser the same way `imp test --e2e` does: the installed
+Chrome, or a pinned Chrome for Testing download when the machine has none. The React and Vue apps import `npm:`
 specifiers with exact versions, and the first build downloads them into the cache of imp.
 
 ## Layout

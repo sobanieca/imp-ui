@@ -251,21 +251,17 @@ A node has `role`, `name`, and a state such as `checked`, `selected`, `expanded`
 `invalid`, `description` or `value`. Text shows as `StaticText`. Keep `interestingOnly: false`,
 because the default prunes a container such as a `tablist`, a `group`, an `alert` or a `status`.
 
-imp resolves the browser in this order: `test.browser` in `imp.json`, then `IMP_BROWSER`, then a
-pinned Chrome for Testing download into `~/.imp/browser/` that imp verifies against its checksum.
-`IMP_CACHE_DIR` moves that cache folder. imp uses an installed Chrome or Chromium only where no
-pinned build runs: Linux on arm64, and Linux without glibc, so on Alpine install `apk add chromium`.
-For a CI with no network, set `IMP_BROWSER` to a browser in the image, or restore an
-`IMP_CACHE_DIR` folder that already holds the browser. Put that folder at `.imp/cache` in the
-workspace, never at a new folder name: imp skips `.imp/` in lint, fmt and every project walk, and
-git ignores it. imp has no download mirror.
+imp resolves the browser in this order: `test.browser` in `imp.json`, then `IMP_BROWSER`, then the
+installed Google Chrome, Chromium or Edge. Only when none is installed does imp download a pinned
+Chrome for Testing into `~/.imp/browser/`, verified against its checksum (`IMP_CACHE_DIR` moves that
+folder). There is no download for Linux on arm64 or Linux without glibc, so on Alpine install
+`apk add chromium`. A CI runner of GitHub Actions has Chrome, so a workflow needs no browser step,
+no cache and no sysctl. For a CI with no network, install Chrome in the image or set `IMP_BROWSER`.
 
-On Ubuntu 23.10 and later, AppArmor stops the pinned Chrome from creating the user namespaces of its
-sandbox, and Chrome exits before the first test. imp prints what Chrome said and the fix, and never
-turns the sandbox off. On a CI runner, such as `ubuntu-latest` of GitHub Actions, add a step before
-the tests: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. On a desktop, the person
-adds the AppArmor profile from the docs (`docs/testing.md`, "The browser on Ubuntu"): never change
-the sysctl of their machine yourself.
+imp never turns the Chrome sandbox off. On Ubuntu 23.10 and later, AppArmor stops the downloaded
+Chrome (not an installed Google Chrome) from starting its sandbox, and imp prints the fix: install
+Google Chrome, or add the AppArmor profile from the docs (`docs/testing.md`, "The browser on
+Ubuntu"). Never change the sysctl of a person's machine yourself.
 
 The test browser always has WebGL 2, also on a machine with no GPU, where it draws with a software
 GPU. Assert what is drawn, never timing: on software GL, `requestAnimationFrame` can stop for over

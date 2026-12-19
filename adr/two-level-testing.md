@@ -159,8 +159,8 @@ discovery.
   self-contained job for CI. `imp test --e2e --list` emits the list of specs as JSON, for a matrix
   in GitHub Actions with one job per spec.
 - **imp resolves the browser in this order.** First `test.browser` in `imp.json`, then
-  `IMP_BROWSER`, then a pinned Chrome for Testing build that imp downloads once. See
-  `pinned-test-browser.md`.
+  `IMP_BROWSER`, then an installed Chrome, and a pinned Chrome for Testing build that imp downloads
+  once only where none is installed. See `test-browser.md`.
 - **`imp test` has two approved exceptions about a subprocess**, against `native-toolchain.md`. The
   first is the browser, which is the system under test, and not a delegated tool. The second is the
   fan-out over the e2e level, where imp invokes itself again, as one worker per spec file. Inside any single
@@ -210,8 +210,8 @@ discovery.
   When a file declares no mock, imp installs no hook in the resolver, and the bundling does not
   change.
 - The browser build of puppeteer-core adds about 1 MB to the binary, see
-  `vendored-browser-driver.md`. The pinned Chrome download is about 190 MB, once per user, per
-  pinned version. A platform with no pinned build must configure `test.browser`.
-- A pin by checksum means that a release of imp decides the version of the managed e2e browser, and
-  an update of a browser on the machine does not. To move that version is a change to one file,
-  which holds the version and the hashes.
+  `vendored-browser-driver.md`. A machine with no Chrome downloads a pinned build of about 150 MB,
+  once per user, per pinned version. A platform with neither must configure `test.browser`.
+- The installed Chrome updates itself, so two machines can test in different Chrome versions. The
+  downloaded build is pinned by checksum, and to move it is a change to one file, which holds the
+  version and the hashes.

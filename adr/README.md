@@ -98,40 +98,40 @@ These are the conventions:
 
 ## CLI
 
-| ADR                                                                         | Decision                                                                                           |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [project-scaffold](project-scaffold.md)                                     | imp init: one non-interactive scaffold, tests included                                             |
-| [native-toolchain](native-toolchain.md)                                     | One Rust binary: oxc fmt and lint, rolldown, QuickJS; no subprocess                                |
-| [project-wide-dead-code](project-wide-dead-code.md)                         | imp lint walks the module graph: unreachable modules, dead exports                                 |
-| [dependency-bundling-with-rolldown](dependency-bundling-with-rolldown.md)   | Bundle deps with rolldown and imp's own npm resolver                                               |
-| [vendored-dependencies](vendored-dependencies.md)                           | Vendored, committed deps via imp install; no lockfile                                              |
-| [vendored-dependency-manifest](vendored-dependency-manifest.md)             | Each vendored bundle records its packages, versions, licenses; npm integrity checked               |
-| [dependency-audit](dependency-audit.md)                                     | imp audit: OSV check of the manifests, CycloneDX bill of materials                                 |
-| [license-policy-gate](license-policy-gate.md)                               | 'licenses' in imp.json; install and build refuse a violation                                       |
-| [production-bundling](production-bundling.md)                               | imp build from vendored bundles + baked-in library                                                 |
-| [public-folder-static-assets](public-folder-static-assets.md)               | public/ is the site root; IMP_BASEPATH prefixes built URLs                                         |
-| [pwa-toolkit](pwa-toolkit.md)                                               | the pwa block: manifest, icons, build-graph SW                                                     |
-| [raster-image-pipeline](raster-image-pipeline.md)                           | resvg for icons, image crate for resize, format-preserving encode                                  |
-| [transitive-duplication-accepted](transitive-duplication-accepted.md)       | No dedupe across vendored bundles - by design                                                      |
-| [two-level-testing](two-level-testing.md)                                   | imp test: unit tests in a blank page, specs against the app, both in Chrome                        |
-| [pinned-test-browser](pinned-test-browser.md)                               | The pinned Chrome for Testing build first; SwiftShader as the WebGL fallback; the sandbox stays on |
-| [dev-server-mocks](dev-server-mocks.md)                                     | Mocks from *.mock.js files, run by imp start, reached through the worker                           |
-| [service-worker-dev-mode](service-worker-dev-mode.md)                       | Dev mode is startDevMode() in any worker; a project keeps its own                                  |
-| [fake-timers](fake-timers.md)                                               | fakeTimers option: virtual clock for unit tests                                                    |
-| [test-video-recording](test-video-recording.md)                             | E2E debug recording via CDP screencast: MP4 by default, `--video-format gif`                       |
-| [recorded-clips](recorded-clips.md)                                         | `imp clip` records `*.clip.js` files with a clock of the page, output set by flags                 |
-| [component-preview](component-preview.md)                                   | imp preview: *.preview.js scenarios, their code and manual, on one page                            |
-| [preview-export](preview-export.md)                                         | imp preview --output: the gallery as one element that any page embeds                              |
-| [in-page-review-capture](in-page-review-capture.md)                         | One capture engine: dev review files and the bugReport component                                   |
-| [browser-modules-as-function-source](browser-modules-as-function-source.md) | Injected browser code is a module; the CLI injects the source of its function                      |
-| [vendored-browser-driver](vendored-browser-driver.md)                       | Browser build of puppeteer-core, vendored and embedded, runs in the runner page                    |
-| [third-party-attribution](third-party-attribution.md)                       | THIRD-PARTY-LICENSES records every crate and package; xtask generates it                           |
-| [built-app-license-notices](built-app-license-notices.md)                   | imp build writes LICENSES.txt, imp's own notice included; scripts point at it                      |
-| [agent-skills](agent-skills.md)                                             | imp skill: skills/ + *.skill.md sidecars as agent manuals                                          |
-| [binary-distribution](binary-distribution.md)                               | GitHub Releases for Linux, macOS and Windows, compiled on push                                     |
-| [release-policy](release-policy.md)                                         | No guarantee before 1.0; semantic versioning and a deprecation window from 1.0                     |
-| [version-pinning-self-delegation](version-pinning-self-delegation.md)       | `"version"` pin in imp.json, self-delegating binary                                                |
-| [config-discovery](config-discovery.md)                                     | JSONC config, imp.json/imp.jsonc, upward search, safe edits                                        |
-| [environments](environments.md)                                             | Named env files, `$env.` shell refs, one injected `env` global                                     |
-| [build-flags](build-flags.md)                                               | `flags` declared in imp.json, `flag()` folded out by the build                                     |
-| [development-checks](development-checks.md)                                 | Checks behind `globalThis.__IMP_DEV__`, folded out by the build                                    |
+| ADR                                                                         | Decision                                                                                          |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [project-scaffold](project-scaffold.md)                                     | imp init: one non-interactive scaffold, tests included                                            |
+| [native-toolchain](native-toolchain.md)                                     | One Rust binary: oxc fmt and lint, rolldown, QuickJS; no subprocess                               |
+| [project-wide-dead-code](project-wide-dead-code.md)                         | imp lint walks the module graph: unreachable modules, dead exports                                |
+| [dependency-bundling-with-rolldown](dependency-bundling-with-rolldown.md)   | Bundle deps with rolldown and imp's own npm resolver                                              |
+| [vendored-dependencies](vendored-dependencies.md)                           | Vendored, committed deps via imp install; no lockfile                                             |
+| [vendored-dependency-manifest](vendored-dependency-manifest.md)             | Each vendored bundle records its packages, versions, licenses; npm integrity checked              |
+| [dependency-audit](dependency-audit.md)                                     | imp audit: OSV check of the manifests, CycloneDX bill of materials                                |
+| [license-policy-gate](license-policy-gate.md)                               | 'licenses' in imp.json; install and build refuse a violation                                      |
+| [production-bundling](production-bundling.md)                               | imp build from vendored bundles + baked-in library                                                |
+| [public-folder-static-assets](public-folder-static-assets.md)               | public/ is the site root; IMP_BASEPATH prefixes built URLs                                        |
+| [pwa-toolkit](pwa-toolkit.md)                                               | the pwa block: manifest, icons, build-graph SW                                                    |
+| [raster-image-pipeline](raster-image-pipeline.md)                           | resvg for icons, image crate for resize, format-preserving encode                                 |
+| [transitive-duplication-accepted](transitive-duplication-accepted.md)       | No dedupe across vendored bundles - by design                                                     |
+| [two-level-testing](two-level-testing.md)                                   | imp test: unit tests in a blank page, specs against the app, both in Chrome                       |
+| [test-browser](test-browser.md)                                             | The installed Chrome first, a pinned download only without one; SwiftShader for WebGL; sandbox on |
+| [dev-server-mocks](dev-server-mocks.md)                                     | Mocks from *.mock.js files, run by imp start, reached through the worker                          |
+| [service-worker-dev-mode](service-worker-dev-mode.md)                       | Dev mode is startDevMode() in any worker; a project keeps its own                                 |
+| [fake-timers](fake-timers.md)                                               | fakeTimers option: virtual clock for unit tests                                                   |
+| [test-video-recording](test-video-recording.md)                             | E2E debug recording via CDP screencast: MP4 by default, `--video-format gif`                      |
+| [recorded-clips](recorded-clips.md)                                         | `imp clip` records `*.clip.js` files with a clock of the page, output set by flags                |
+| [component-preview](component-preview.md)                                   | imp preview: *.preview.js scenarios, their code and manual, on one page                           |
+| [preview-export](preview-export.md)                                         | imp preview --output: the gallery as one element that any page embeds                             |
+| [in-page-review-capture](in-page-review-capture.md)                         | One capture engine: dev review files and the bugReport component                                  |
+| [browser-modules-as-function-source](browser-modules-as-function-source.md) | Injected browser code is a module; the CLI injects the source of its function                     |
+| [vendored-browser-driver](vendored-browser-driver.md)                       | Browser build of puppeteer-core, vendored and embedded, runs in the runner page                   |
+| [third-party-attribution](third-party-attribution.md)                       | THIRD-PARTY-LICENSES records every crate and package; xtask generates it                          |
+| [built-app-license-notices](built-app-license-notices.md)                   | imp build writes LICENSES.txt, imp's own notice included; scripts point at it                     |
+| [agent-skills](agent-skills.md)                                             | imp skill: skills/ + *.skill.md sidecars as agent manuals                                         |
+| [binary-distribution](binary-distribution.md)                               | GitHub Releases for Linux, macOS and Windows, compiled on push                                    |
+| [release-policy](release-policy.md)                                         | No guarantee before 1.0; semantic versioning and a deprecation window from 1.0                    |
+| [version-pinning-self-delegation](version-pinning-self-delegation.md)       | `"version"` pin in imp.json, self-delegating binary                                               |
+| [config-discovery](config-discovery.md)                                     | JSONC config, imp.json/imp.jsonc, upward search, safe edits                                       |
+| [environments](environments.md)                                             | Named env files, `$env.` shell refs, one injected `env` global                                    |
+| [build-flags](build-flags.md)                                               | `flags` declared in imp.json, `flag()` folded out by the build                                    |
+| [development-checks](development-checks.md)                                 | Checks behind `globalThis.__IMP_DEV__`, folded out by the build                                   |

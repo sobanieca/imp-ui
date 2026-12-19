@@ -175,5 +175,5 @@ comments, an optional `export` and a quoted value. **Every value in a `.env` fil
 
 imp reads these shell variables directly, outside any environment file: `IMP_ENV` selects an
 environment, `IMP_VERSION=system` bypasses the version pin, `IMP_CACHE_DIR` moves the cache folder
-of imp (the downloaded versions and the e2e browser), `IMP_BROWSER` gives the path of the e2e
+of imp (the downloaded versions, and the e2e browser where none is installed), `IMP_BROWSER` gives the path of the e2e
 browser, and `IMP_NO_UPDATE_CHECK` stops the update hint.

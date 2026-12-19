@@ -14,7 +14,7 @@ people:
   Nayuki,
 - the fonts of the scaffold of `imp init`.
 
-On the first test run, imp also downloads a Chrome for Testing build. Every one of those carries a
+On a machine with no Chrome, the first test run also downloads a Chrome for Testing build. Every one of those carries a
 licence, and the obligations of its notice travel with the distribution. MIT, ISC and BSD require
 the copyright notice and the permission notice to travel. Apache-2.0 requires the licence and any
 NOTICE file. MPL-2.0 requires that the source form of a covered file stays available. A list that a

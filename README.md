@@ -34,8 +34,8 @@ For complete apps that are built with imp, see
 - [rfm](https://adam.sobaniec.com/remote-file-manager/), a static file server. `cargo xtask site`
   uses it to serve the built home page. No other task needs it.
 
-The first browser test downloads a pinned Chrome into `~/.imp/browser/`, when the machine has no
-Chrome or Chromium.
+Browser tests use the installed Chrome. When the machine has no Chrome or Chromium, the first browser
+test downloads a pinned Chrome into `~/.imp/browser/`.
 
 ### Tasks
 

@@ -643,27 +643,30 @@ A test needs a Chrome or Chromium binary. imp resolves one in this order:
 
 1. **`test.browser` in `imp.json`**, which is an explicit path to a browser executable.
 2. **The `IMP_BROWSER` environment variable**, which is the same, for CI or for a single override.
-3. **A pinned Chrome build.** imp downloads a Chrome for Testing build of a fixed version once, and
-   verifies its checksum. It stores the build in `~/.imp/browser/`, per user and never inside your
-   project, and it uses that build from then on. So every machine runs your tests in the same
-   Chrome, and a Chrome update on your machine does not change a result. To keep the cache
-   somewhere else, set `IMP_CACHE_DIR`.
+3. **The installed browser.** imp looks for Google Chrome first, then Chromium and Edge, at their
+   usual paths and on the `PATH`. The runners of GitHub Actions have Google Chrome installed.
+4. **A pinned Chrome build**, only when nothing is installed, such as in a Docker image. imp
+   downloads a Chrome for Testing build of a fixed version once, about 150 MB, and verifies its
+   checksum. It stores the build in `~/.imp/browser/`, per user and never inside your project. To
+   keep it somewhere else, set `IMP_CACHE_DIR`.
 
-imp uses an installed Chrome or Chromium only where no pinned build can run. There is no pinned
-build for Linux on arm64. The Linux build needs glibc, so on Alpine or another musl distribution,
-install Chromium with the package manager of the system, for example `apk add chromium`. imp then
-finds it.
+There is no Chrome build to download for Linux on arm64, and the Linux build needs glibc. So on
+Alpine or another musl distribution, install Chromium with the package manager of the system, for
+example `apk add chromium`. imp then finds it.
+
+The installed Chrome updates itself, so two machines can run your tests in different versions of
+Chrome. To run one exact browser everywhere, point `test.browser` or `IMP_BROWSER` at it.
 
 ### The browser on Ubuntu
 
 Chrome keeps each page in a sandbox, so a page that breaks into the browser cannot reach your files.
-On Linux, the sandbox needs user namespaces. Ubuntu 23.10 and later let a program create one only
-when an AppArmor profile allows it. The installed Google Chrome has such a profile, and the pinned
-Chrome build of imp does not. There, Chrome stops before the first test, and imp prints what Chrome
-said and how to fix it. imp does not turn the sandbox off.
+imp never turns the sandbox off. On Linux, the sandbox needs user namespaces. Ubuntu 23.10 and later
+let a program create one only when an AppArmor profile allows it. The installed Google Chrome brings
+such a profile, so it just works. The Chrome build that imp downloads has none: on a machine with no
+Chrome, it stops before the first test, and imp prints what Chrome said and how to fix it.
 
-On your own machine, give the browser of imp a profile once. Write it to
-`/etc/apparmor.d/imp-chrome`:
+The simplest fix is to install Google Chrome. Or give the downloaded browser a profile once. Write
+it to `/etc/apparmor.d/imp-chrome`:
 
 ```
 abi <abi/4.0>,
@@ -680,11 +683,6 @@ Then load it with `sudo apparmor_parser -r /etc/apparmor.d/imp-chrome`. The path
 version that imp pins. When `IMP_CACHE_DIR` moves the cache, put that path in place of
 `@{HOME}/.imp`.
 
-On a CI runner, which the CI throws away after the job, allow user namespaces for the whole machine
-in a step before the tests: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. The
-runners of GitHub Actions run Ubuntu 24.04, so every job there that runs `imp test` or `imp clip`
-needs this step. The examples below have it.
-
 ### WebGL
 
 The test browser always has WebGL and WebGL 2. On a machine with a GPU, it draws on the GPU. On a
@@ -698,17 +696,8 @@ what is drawn is reliable there. Do not test timing, such as a frame rate, on a 
 ### A CI with no network
 
 A CI runner that has no network access, or that allows only some hosts, cannot download the browser.
-Give it a browser in one of two ways:
-
-- **Use a browser that the image already has.** Install Chrome or Chromium in the image of the CI.
-  Set `IMP_BROWSER` to its path in the job, or `test.browser` in `imp.json` when every machine has
-  the same path. imp then downloads nothing.
-- **Restore the cache folder of imp.** Set `IMP_CACHE_DIR` to `.imp/cache` in the workspace. Run the
-  tests once on a machine with network access, and keep that folder in the cache of your CI. imp
-  finds the browser there and downloads nothing. imp already leaves `.imp/` out of every command
-  that reads your project, such as `imp lint` and `imp fmt`, and the scaffold puts it in
-  `.gitignore`. A relative path counts from the folder where you run imp, so set the same value for
-  every step.
+Install Chrome or Chromium in the image of the CI, and imp finds it. When it is not at a usual path
+or on the `PATH`, set `IMP_BROWSER` to its path in the job. imp then downloads nothing.
 
 A unit test uses the same browser and needs no network. The dependencies of your app are in the
 repository, so `imp test` never talks to a package registry.
@@ -756,7 +745,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: imp test --unit
 
   discover:
@@ -777,37 +765,14 @@ jobs:
         spec: ${{ fromJson(needs.discover.outputs.specs) }}
     steps:
       - uses: actions/checkout@v4
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: imp test ${{ matrix.spec }}
 ```
 
 The steps assume that the `imp` binary is on the `PATH` of the runner. A fresh clone is the whole
 app, because your repository holds the vendored dependencies. So there is no install step. The
-first run of a job downloads the pinned Chrome, about 150 MB. A failure screenshot arrives in
+runner already has Google Chrome, so imp downloads no browser. A failure screenshot arrives in
 `.imp/screenshots/`. Add an `actions/upload-artifact` step when you want the screenshots attached to
 the run.
-
-To skip the Chrome download on every run, keep the cache folder of imp in the cache of GitHub
-Actions. Each version of imp pins one Chrome, so the version of imp is the cache key:
-
-```yaml
-env:
-  IMP_CACHE_DIR: ${{ github.workspace }}/.imp/cache
-
-jobs:
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - id: imp
-        run: echo "version=$(imp --version)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        with:
-          path: .imp/cache/browser
-          key: imp-browser-${{ steps.imp.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: imp test --e2e
-```
 
 ## How to read the results
 
