@@ -126,6 +126,35 @@ fn find_cached_browser() -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+/// The sandboxed processes of Chrome on Windows run as AppContainers, which may only read the
+/// browser folder when "ALL APPLICATION PACKAGES" (S-1-15-2-1) may. An installed Chrome has that
+/// right, an unzipped one does not, and then its network service fails and no page loads. imp
+/// grants it on each use, because a CI cache restores the files without their rights.
+#[cfg(windows)]
+fn grant_sandbox_access(directory: &Path) {
+    let granted = Command::new("icacls")
+        .arg(directory)
+        .args(["/grant", "*S-1-15-2-1:(OI)(CI)(RX)", "/Q"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output();
+    match granted {
+        Ok(output) if output.status.success() => {}
+        Ok(output) => logger::warn(&format!(
+            "could not let the Chrome sandbox read {} - {}",
+            directory.display(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        )),
+        Err(error) => logger::warn(&format!(
+            "could not run icacls for {} - {error}",
+            directory.display()
+        )),
+    }
+}
+
+#[cfg(not(windows))]
+fn grant_sandbox_access(_directory: &Path) {}
+
 fn extract_zip(bytes: &[u8], directory: &Path) -> Result<()> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
     let mut symlinks = Vec::new();
@@ -226,10 +255,12 @@ pub fn resolve_browser(configured: Option<&str>) -> Result<PathBuf> {
         return Ok(path);
     }
     if let Some(build) = current_build() {
-        return match find_cached_browser() {
-            Some(found) => Ok(found),
-            None => download_browser(build),
+        let executable = match find_cached_browser() {
+            Some(found) => found,
+            None => download_browser(build)?,
         };
+        grant_sandbox_access(&browser_cache_directory()?);
+        return Ok(executable);
     }
     find_system_browser().ok_or_else(|| {
         anyhow!(

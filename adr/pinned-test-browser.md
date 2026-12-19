@@ -47,6 +47,12 @@ failed every Linux browser test this way, with only "the browser exited" to show
   `sysctl kernel.apparmor_restrict_unprivileged_userns=0` on a CI runner. imp does not turn the
   sandbox off on its own, because the pinned build ages and gets known bugs while it is pinned,
   and `--enable-unsafe-swiftshader` adds to what a page can attack.
+- **On Windows, imp lets the sandbox read the pinned build.** The sandboxed processes of Chrome run
+  as AppContainers, which read the browser folder only when `ALL APPLICATION PACKAGES` may. An
+  installed Chrome has that right, an unzipped build does not, and then the network service fails
+  with "Sandbox cannot access executable" and no page loads. imp runs
+  `icacls <folder> /grant *S-1-15-2-1:(OI)(CI)(RX)` each time it resolves the pinned build, since a
+  CI cache restores the files without their rights. Puppeteer's browser installer does the same.
 - **A sealed CI needs no network for the browser.** `IMP_CACHE_DIR` moves the cache folder, so a CI
   can restore a cached folder that already holds the browser. `test.browser` and `IMP_BROWSER` point
   at a browser that the image of the CI already has. imp adds no download mirror, because a mirror
