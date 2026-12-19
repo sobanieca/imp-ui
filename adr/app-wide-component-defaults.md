@@ -35,7 +35,8 @@ await init({ defaults: { emptyState: { icon: luInbox }, button: { size: 'sm' } }
   in a call does not meet a default `icon` and cause a warning.
 - **`init` validates the shape at once.** An unknown component name and a value that is not a plain
   object throw. imp checks the props lazily, on the first instance of each component, against the
-  props of that component. An unknown prop warns once and is left out.
+  props of that component. An unknown prop warns once and is left out. A value of the wrong type
+  for the `props` shape of the component warns once too (`component-props`).
 - **A DOM node in a default is copied for each instance.** A node can be in one place only.
 - **`init({ defaults })` replaces all earlier defaults.** The defaults are app-wide. There is no
   scope for a part of the tree.

@@ -171,7 +171,11 @@ fn suppressed(directives: &[Directive], rule: &str, line: usize) -> bool {
     })
 }
 
-pub fn lint_source(source: &str, settings: &Settings) -> (Vec<Message>, Vec<(u32, u32, String)>) {
+pub fn lint_source(
+    source: &str,
+    settings: &Settings,
+    file: Option<&Path>,
+) -> (Vec<Message>, Vec<(u32, u32, String)>) {
     let allocator = Allocator::default();
     let parsed = parse(&allocator, source);
     if let Some((message, offset)) = parsed.errors.first() {
@@ -189,6 +193,7 @@ pub fn lint_source(source: &str, settings: &Settings) -> (Vec<Message>, Vec<(u32
     }
     let ctx = Ctx {
         source,
+        file,
         semantic: &parsed.semantic,
         dependency_aliases: &settings.dependency_aliases,
         findings: RefCell::new(Vec::new()),
@@ -249,16 +254,21 @@ fn apply_fixes(source: &str, mut fixes: Vec<(u32, u32, String)>) -> String {
     output
 }
 
-pub fn lint_with_fixes(source: &str, settings: &Settings, fix: bool) -> (Vec<Message>, String) {
+pub fn lint_with_fixes(
+    source: &str,
+    settings: &Settings,
+    fix: bool,
+    file: Option<&Path>,
+) -> (Vec<Message>, String) {
     let mut current = source.to_string();
     for _ in 0..10 {
-        let (messages, fixes) = lint_source(&current, settings);
+        let (messages, fixes) = lint_source(&current, settings, file);
         if !fix || fixes.is_empty() {
             return (messages, current);
         }
         current = apply_fixes(&current, fixes);
     }
-    let (messages, _) = lint_source(&current, settings);
+    let (messages, _) = lint_source(&current, settings, file);
     (messages, current)
 }
 
@@ -366,27 +376,28 @@ pub fn lint(root: &Path, paths: &[String], fix: bool) -> Result<i32> {
     };
     for file in &files {
         let source = std::fs::read_to_string(file)?;
-        let output =
-            if crate::paths::extension(file) == "html" {
-                let document = read_html(&source);
-                let mut output = String::new();
-                let mut cursor = 0;
-                for block in document.scripts.iter().filter(|script| {
-                    script.src.is_none() && is_javascript_type(script.kind.as_deref())
-                }) {
-                    let (messages, fixed) = lint_with_fixes(&block.text, &settings, fix);
-                    report(file, &messages, block.line_offset);
-                    output.push_str(&source[cursor..block.start]);
-                    output.push_str(&fixed);
-                    cursor = block.end;
-                }
-                output.push_str(&source[cursor..]);
-                output
-            } else {
-                let (messages, fixed) = lint_with_fixes(&source, &settings, fix);
-                report(file, &messages, 0);
-                fixed
-            };
+        let output = if crate::paths::extension(file) == "html" {
+            let document = read_html(&source);
+            let mut output = String::new();
+            let mut cursor = 0;
+            for block in document
+                .scripts
+                .iter()
+                .filter(|script| script.src.is_none() && is_javascript_type(script.kind.as_deref()))
+            {
+                let (messages, fixed) = lint_with_fixes(&block.text, &settings, fix, Some(file));
+                report(file, &messages, block.line_offset);
+                output.push_str(&source[cursor..block.start]);
+                output.push_str(&fixed);
+                cursor = block.end;
+            }
+            output.push_str(&source[cursor..]);
+            output
+        } else {
+            let (messages, fixed) = lint_with_fixes(&source, &settings, fix, Some(file));
+            report(file, &messages, 0);
+            fixed
+        };
         if fix && output != source {
             std::fs::write(file, &output)?;
             fixed_files += 1;

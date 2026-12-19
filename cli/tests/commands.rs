@@ -309,6 +309,15 @@ fn lint_unknown_export() {
 }
 
 #[test]
+fn lint_component_props() {
+    snapshot_command(
+        "lint-component-props",
+        &["lint", "app.js", "card.js"],
+        Some(&fixture("lint-component-props")),
+    );
+}
+
+#[test]
 fn lint_app_map_unique_params() {
     snapshot_command(
         "lint-app-map-unique-params",

@@ -1,8 +1,9 @@
 //! Removes the developer messages of the imp library from a production bundle.
 //!
-//! A developer message of the library is a call `impLogger.warn(...)` or `impLogger.debug(...)`.
-//! It returns `undefined` and only writes to the console. So `imp build` replaces each call with
-//! `void 0`, arguments included. The minifier then drops the `void 0` and every helper that only a
+//! A developer message of the library is a call `impLogger.warn(...)` or `impLogger.debug(...)`,
+//! or a call of a check that only warns: `checkProps(...)` or `checkShape(...)`. It returns
+//! `undefined` and only writes to the console. So `imp build` replaces each call with `void 0`,
+//! arguments included. The minifier then drops the `void 0` and every helper that only a
 //! message used. `impLogger.error(...)` reports a problem of a running app, so it stays.
 //!
 //! The pass works on the syntax tree, because the bundler cannot do it. Its `manualPureFunctions`
@@ -17,6 +18,8 @@ use oxc::span::GetSpan;
 const LOGGER: &str = "impLogger";
 
 const STRIPPED: [&str; 2] = ["warn", "debug"];
+
+const STRIPPED_CHECKS: [&str; 2] = ["checkProps", "checkShape"];
 
 struct Calls {
     spans: Vec<(u32, u32)>,
@@ -34,6 +37,9 @@ impl<'a> Visit<'a> for Calls {
 }
 
 fn is_developer_message(callee: &Expression) -> bool {
+    if let Expression::Identifier(check) = callee.get_inner_expression() {
+        return STRIPPED_CHECKS.contains(&check.name.as_str());
+    }
     let Expression::StaticMemberExpression(member) = callee.get_inner_expression() else {
         return false;
     };
@@ -44,7 +50,7 @@ fn is_developer_message(callee: &Expression) -> bool {
 /// The source with every developer message of the library replaced by `void 0`. The source comes
 /// back unchanged when it does not name the logger or does not parse.
 pub fn strip(source: &str) -> String {
-    if !source.contains(LOGGER) {
+    if !source.contains(LOGGER) && !STRIPPED_CHECKS.iter().any(|check| source.contains(check)) {
         return source.to_string();
     }
     let allocator = Allocator::default();
@@ -141,6 +147,13 @@ mod tests {
             misses.is_empty(),
             "these modules use impLogger other than as impLogger.<level>(...), so imp build cannot remove their messages: {misses:?}"
         );
+    }
+
+    #[test]
+    fn replaces_the_checks_of_props() {
+        let source =
+            "if (shape) checkProps(name, shape, args)\ncheckShape(name, shape)\nother(x)\n";
+        assert_eq!(strip(source), "if (shape) void 0\nvoid 0\nother(x)\n");
     }
 
     #[test]

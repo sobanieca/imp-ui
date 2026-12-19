@@ -66,6 +66,7 @@ pub struct Raw {
 
 pub struct Ctx<'s, 'a> {
     pub source: &'a str,
+    pub file: Option<&'s std::path::Path>,
     pub semantic: &'s Semantic<'a>,
     pub dependency_aliases: &'s [String],
     pub findings: RefCell<Vec<Raw>>,

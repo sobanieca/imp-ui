@@ -11,14 +11,14 @@ copyButton({ value: link, label: `Copy the link of ${person.name}`, size: 'sm', 
 The call shape is `copyButton(props?, ...children)`. The children are the text of the button. With
 no children, the button is a square copy icon with a tooltip that shows its name.
 
-| Prop       | Values                                     | Default     | Notes                                        |
-| ---------- | ------------------------------------------ | ----------- | -------------------------------------------- |
-| `value`    | string, or a state holding one - **live**  | -           | The text that a click copies                 |
-| `label`    | string, or a state holding one             | "Copy"      | The accessible name, needed for a bare icon  |
-| `variant`  | as on `button`                             | `'default'` | The look of the button                       |
-| `size`     | as on `button`                             | `'md'`      | The size of the button                       |
-| `disabled` | boolean, or a state holding one - **live** | `false`     | Blocks the click                             |
-| `events`   | `{ copyResult }`                           | -           | `detail: { value, copied }` after each click |
+| Prop       | Values                                                                | Default     | Notes                                        |
+| ---------- | --------------------------------------------------------------------- | ----------- | -------------------------------------------- |
+| `value`    | string, a state holding one, or a function that returns it - **live** | -           | The text that a click copies                 |
+| `label`    | string, or a state holding one                                        | "Copy"      | The accessible name, needed for a bare icon  |
+| `variant`  | as on `button`                                                        | `'default'` | The look of the button                       |
+| `size`     | as on `button`                                                        | `'md'`      | The size of the button                       |
+| `disabled` | boolean, or a state holding one - **live**                            | `false`     | Blocks the click                             |
+| `events`   | `{ copyResult }`                                                      | -           | `detail: { value, copied }` after each click |
 
 After a copy, the icon turns into a check mark for 1.5 seconds. A status region announces "Copied"
 to a screen reader. Without a `label`, the name of the button also changes to "Copied".

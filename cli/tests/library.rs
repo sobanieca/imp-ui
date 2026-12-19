@@ -582,6 +582,10 @@ fn an_app_carries_only_the_parts_of_imp_it_imports() {
             "oneIcon",
             "import { mount } from 'imp'\nimport { icon } from 'imp/std'\nimport { luHouse } from 'imp/icons'\nmount(document.body, icon(luHouse))\n",
         ),
+        (
+            "shaped",
+            "import { component, mount } from 'imp'\nimport { div } from 'imp/html'\nconst card = component('my-card', { props: { size: ['sm', 'md'] }, setup: () => div() })\nmount(document.body, card({ size: 'sm' }))\n",
+        ),
     ];
     let mut size = std::collections::HashMap::new();
     for (name, source) in entries {
@@ -627,6 +631,11 @@ fn an_app_carries_only_the_parts_of_imp_it_imports() {
             size["buttonAndLink"] - size["button"]
         ),
     );
+    let shaped = read(&dir.join("shaped").join("shaped.js"));
+    check(
+        !shaped.contains("supported props are") && !shaped.contains("must be one of"),
+        "a production bundle carries the props checks, which imp build must remove",
+    );
     check(
         size["oneIcon"] < 25 * kb,
         format!(
@@ -662,4 +671,48 @@ fn parse_specifiers() {
         })
         .collect();
     assert_snapshot("parse-specifiers", &format!("{}\n", lines.join("\n")));
+}
+
+#[test]
+fn the_lint_reads_the_props_of_every_standard_component() {
+    use imp::component_props::{Shape, std_components};
+    let not_components = ["FormError", "dismiss", "notify", "resetForm", "submitForm"];
+    let table = std_components();
+    for (specifier, names) in imp_module_exports() {
+        if !specifier.starts_with("imp/std") {
+            continue;
+        }
+        for name in names {
+            let read = table
+                .get(specifier)
+                .and_then(|components| components.get(name));
+            check(
+                read.is_some() != not_components.contains(&name.as_str()),
+                format!(
+                    "'{name}' of '{specifier}': imp/component-props reads the props of a component from the 'props' of the definition it passes to defineComponent, and lists every other export here"
+                ),
+            );
+        }
+    }
+    let shell = &table["imp/std/shell"]["shell"];
+    let block = shell
+        .props
+        .iter()
+        .find(|(key, _)| key == "tenantSelector")
+        .map(|(_, shape)| shape);
+    check(
+        block
+            == Some(&Shape::Object(vec![
+                ("content".into(), Shape::Any),
+                ("when".into(), Shape::Any),
+            ])),
+        format!("the props of shell are not read from its definition: {block:?}"),
+    );
+    let button = &table["imp/std"]["button"];
+    check(
+        button.props.iter().any(|(key, shape)| {
+            key == "size" && matches!(shape, Shape::OneOf(choices) if choices.len() == 3)
+        }),
+        "button reads 'size' as one of the sizes of the theme",
+    );
 }

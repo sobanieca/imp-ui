@@ -45,7 +45,8 @@ section(
   rule.
 - **A component accepts a documented prop only.** It forwards nothing to an inner element. imp logs
   an unknown prop, or a value outside the allowed list, together with the accepted values. It then
-  uses the default.
+  uses the default. An unknown prop or a wrong literal value is an `imp/component-props` lint
+  error.
 - **A prop marked live takes the state itself**, not `state.get()`. The component then updates that
   one attribute in place, and renders nothing again.
 - **A component is themed. You do not style it.** Every value comes from an `--imp-*` token of
@@ -103,7 +104,8 @@ await init({
   and `notifications`.
 - **`icon` and `image` of `emptyState` replace each other.** An `image` in the call drops a default
   `icon`, and the reverse.
-- imp warns once about an unknown prop in a default, and leaves it out.
+- imp warns once about an unknown prop in a default, and leaves it out. It warns once about a value
+  of the wrong type.
 - A DOM node in a default is copied for each instance.
 - **Put the words in translations, not in defaults.** A default `title` is fixed text and does not
   follow the language. Translate the `imp.` key of the component instead.

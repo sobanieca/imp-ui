@@ -86,7 +86,7 @@ fn lint_repo() -> Result<usize> {
             continue;
         }
         let source = std::fs::read_to_string(root.join(&path))?;
-        for message in lint_source(&source, &settings).0 {
+        for message in lint_source(&source, &settings, None).0 {
             problems += 1;
             eprintln!(
                 "error[{}]: {}\n --> {path}:{}:{}\n",

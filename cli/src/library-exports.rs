@@ -6,7 +6,7 @@ use oxc::ast::ast::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-fn join(base: &str, module: &str) -> String {
+pub fn join(base: &str, module: &str) -> String {
     let mut parts: Vec<&str> = base.split('/').collect();
     parts.pop();
     for segment in module.split('/') {

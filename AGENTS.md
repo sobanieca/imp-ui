@@ -128,7 +128,8 @@ the setup of a component. A top-level value that is only computed, such as a CSS
 ## Developer messages leave the production bundle
 
 `imp build` replaces every `impLogger.warn(...)` and `impLogger.debug(...)` call of a module of
-`lib/src` with `void 0`, with its arguments (`cli/src/dev-logs.rs`). So:
+`lib/src` with `void 0`, with its arguments (`cli/src/dev-logs.rs`). It does the same to each call of
+the props checks, `checkProps(...)` and `checkShape(...)`. So:
 
 - **A warning is for the developer.** Use `impLogger.warn` for a mistake in the code of the app,
   such as an unknown prop, and `impLogger.debug` for the trace. A problem that a running app must

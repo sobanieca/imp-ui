@@ -1,3 +1,4 @@
+use crate::component_props::{ComponentProps, DefinedHere, Modules, Shape, std_components};
 use crate::library_exports::imp_module_exports;
 use crate::lint_support::*;
 use crate::names::{
@@ -34,6 +35,7 @@ pub const IMP_RULES: &[&str] = &[
     "component-name",
     "import-source",
     "unknown-export",
+    "component-props",
     "icons-by-name",
     "img-alt",
     "icon-button-name",
@@ -2027,15 +2029,270 @@ fn edit_distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-// The export of `names` closest to `name`, when it is close enough to be a typo or a rename.
-fn closest_export<'n>(name: &str, names: &'n BTreeSet<String>) -> Option<&'n str> {
-    let limit = (name.len() / 4).max(1);
+fn closest_within<'n>(
+    name: &str,
+    names: impl IntoIterator<Item = &'n String>,
+    limit: usize,
+) -> Option<&'n str> {
     names
-        .iter()
+        .into_iter()
         .map(|candidate| (edit_distance(name, candidate), candidate))
         .filter(|(distance, _)| *distance <= limit)
         .min_by_key(|(distance, _)| *distance)
         .map(|(_, candidate)| candidate.as_str())
+}
+
+// The export of `names` closest to `name`, when it is close enough to be a typo or a rename.
+fn closest_export<'n>(name: &str, names: &'n BTreeSet<String>) -> Option<&'n str> {
+    closest_within(name, names, (name.len() / 4).max(1))
+}
+
+fn closest_prop<'n>(name: &str, known: &'n [String]) -> Option<&'n str> {
+    let lower = name.to_ascii_lowercase();
+    closest_within(name, known, (name.len() / 3).max(2)).or_else(|| {
+        known
+            .iter()
+            .filter(|candidate| candidate.len().min(name.len()) >= 3)
+            .find(|candidate| {
+                let candidate = candidate.to_ascii_lowercase();
+                candidate.starts_with(&lower) || lower.starts_with(&candidate)
+            })
+            .map(String::as_str)
+    })
+}
+
+fn quoted_names(names: &[String]) -> String {
+    names
+        .iter()
+        .map(|name| format!("'{name}'"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+enum Callee {
+    Known(ComponentProps),
+    Namespace(String),
+    StdNamespace(&'static str),
+}
+
+fn shown_value(expression: &Expression) -> Option<String> {
+    Some(match expression.without_parentheses() {
+        Expression::StringLiteral(text) => format!("'{}'", text.value.display()),
+        Expression::TemplateLiteral(_) => "a template".into(),
+        Expression::NumericLiteral(number) => number_text(number.value),
+        Expression::BooleanLiteral(flag) => flag.value.to_string(),
+        Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_) => {
+            "a function".into()
+        }
+        Expression::ArrayExpression(_) => "an array".into(),
+        Expression::ObjectExpression(_) => "an object".into(),
+        _ => return None,
+    })
+}
+
+fn fits_shape(expression: &Expression, shape: &Shape) -> bool {
+    let expression = expression.without_parentheses();
+    match shape {
+        Shape::Text => matches!(
+            expression,
+            Expression::StringLiteral(_) | Expression::TemplateLiteral(_)
+        ),
+        Shape::Number => matches!(expression, Expression::NumericLiteral(_)),
+        Shape::Boolean => matches!(expression, Expression::BooleanLiteral(_)),
+        Shape::Function => matches!(
+            expression,
+            Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
+        ),
+        Shape::List(_) => matches!(expression, Expression::ArrayExpression(_)),
+        Shape::OneOf(choices) => match expression {
+            Expression::StringLiteral(text) => choices.iter().any(|choice| {
+                matches!(choice, crate::component_props::Choice::Text(known) if *known == text.value.display().to_string())
+            }),
+            Expression::NumericLiteral(number) => choices.iter().any(|choice| {
+                matches!(choice, crate::component_props::Choice::Number(known) if *known == number.value)
+            }),
+            _ => false,
+        },
+        Shape::Any | Shape::Object(_) => true,
+    }
+}
+
+fn check_prop_value(ctx: &Ctx, name: &str, path: &str, value: &Expression, shape: &Shape) {
+    if matches!(shape, Shape::Any) {
+        return;
+    }
+    let Some(shown) = shown_value(value) else {
+        return;
+    };
+    if let (Shape::Object(entries), Expression::ObjectExpression(object)) =
+        (shape, value.without_parentheses())
+    {
+        check_prop_keys(ctx, name, Some(path), object, entries);
+        return;
+    }
+    if matches!(shape, Shape::Object(_)) {
+        return;
+    }
+    if !fits_shape(value, shape) {
+        ctx.report(
+            "component-props",
+            value.span(),
+            format!(
+                "{name}: '{path}' must be {} - got {shown}",
+                shape.described()
+            ),
+        );
+        return;
+    }
+    if let (Shape::List(Some(item)), Expression::ArrayExpression(array)) =
+        (shape, value.without_parentheses())
+    {
+        for (index, element) in array.elements.iter().enumerate() {
+            if let Some(element) = element.as_expression() {
+                check_prop_value(ctx, name, &format!("{path}[{index}]"), element, item);
+            }
+        }
+    }
+}
+
+fn check_prop_keys(
+    ctx: &Ctx,
+    name: &str,
+    path: Option<&str>,
+    object: &ObjectExpression,
+    entries: &[(String, Shape)],
+) {
+    let known: Vec<String> = entries.iter().map(|(key, _)| key.clone()).collect();
+    for property in &object.properties {
+        let ObjectPropertyKind::ObjectProperty(property) = property else {
+            continue;
+        };
+        let Some(key) = property_key_name(property) else {
+            continue;
+        };
+        let Some((_, shape)) = entries.iter().find(|(entry, _)| *entry == key) else {
+            let hint = closest_prop(&key, &known)
+                .map(|close| format!(" - did you mean '{close}'? Supported"))
+                .unwrap_or_else(|| " - supported".into());
+            let message = match path {
+                None => format!(
+                    "{name}: unknown prop '{key}'{hint} props are {}",
+                    quoted_names(&known)
+                ),
+                Some(path) => format!(
+                    "{name}: unknown '{path}' key '{key}'{hint} keys are {}",
+                    quoted_names(&known)
+                ),
+            };
+            ctx.report("component-props", property.key.span(), message);
+            continue;
+        };
+        let nested = match path {
+            None => key.clone(),
+            Some(path) => format!("{path}.{key}"),
+        };
+        check_prop_value(ctx, name, &nested, &property.value, shape);
+    }
+}
+
+fn component_props(ctx: &Ctx, imports: &[&ImportDeclaration]) {
+    let table = std_components();
+    let mut modules = ctx.file.map(|file| Modules::project(file, ctx.source));
+    let file = ctx.file.map(|file| file.to_string_lossy().into_owned());
+    let mut callees: HashMap<String, Callee> = HashMap::new();
+    for declaration in imports {
+        let source = import_source(declaration);
+        let std = table.get_key_value(source);
+        for specifier in declaration.specifiers.iter().flatten() {
+            match specifier {
+                ImportDeclarationSpecifier::ImportSpecifier(named) => {
+                    let local = named.local.name.to_string();
+                    let imported = imported_name(named);
+                    if let Some((_, components)) = std {
+                        if let Some(props) = components.get(&imported) {
+                            callees.insert(local, Callee::Known(props.clone()));
+                        }
+                    } else if let (Some(modules), Some(file)) = (modules.as_mut(), &file)
+                        && let Some(props) = modules.local_component(file, &local, &local, 16)
+                    {
+                        callees.insert(local, Callee::Known(props));
+                    }
+                }
+                ImportDeclarationSpecifier::ImportNamespaceSpecifier(namespace) => {
+                    let local = namespace.local.name.to_string();
+                    if let Some((specifier, _)) = std {
+                        callees.insert(local, Callee::StdNamespace(specifier));
+                    } else if let (Some(modules), Some(file)) = (modules.as_mut(), &file)
+                        && let Some(target) = modules.namespace(file, &local)
+                    {
+                        callees.insert(local, Callee::Namespace(target));
+                    }
+                }
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => {}
+            }
+        }
+    }
+    if let (Some(modules), Some(file)) = (modules.as_mut(), &file) {
+        for DefinedHere {
+            local,
+            tag,
+            span: (start, end),
+            problems,
+        } in modules.defined_here(file)
+        {
+            if let Some(problem) = problems.first() {
+                let hint = if problem.contains("imp lint") {
+                    "write props as literals, or as constants of literals, so imp lint can check its calls"
+                } else {
+                    "a shape value is null, '', 0, true, a function, [], [shape], a list of allowed values or an object of shapes"
+                };
+                ctx.report(
+                    "component-props",
+                    Span::new(start, end),
+                    format!("component '{tag}': {problem} - {hint}"),
+                );
+            }
+            if let Some(props) = modules.local_component(file, &local, &local, 16) {
+                callees.insert(local, Callee::Known(props));
+            }
+        }
+    }
+    for node in ctx.nodes() {
+        let AstKind::CallExpression(call) = node.kind() else {
+            continue;
+        };
+        let component = match call.callee.without_parentheses() {
+            Expression::Identifier(identifier) => match callees.get(identifier.name.as_str()) {
+                Some(Callee::Known(props)) => Some(props.clone()),
+                _ => None,
+            },
+            Expression::StaticMemberExpression(member) => {
+                let property = member.property.name.to_string();
+                match identifier_name(&member.object).and_then(|object| callees.get(object)) {
+                    Some(Callee::StdNamespace(specifier)) => table
+                        .get(specifier)
+                        .and_then(|components| components.get(&property))
+                        .cloned(),
+                    Some(Callee::Namespace(target)) => {
+                        let target = target.clone();
+                        modules
+                            .as_mut()
+                            .and_then(|modules| modules.component(&target, &property))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        let Some(component) = component else {
+            continue;
+        };
+        for argument in &call.arguments {
+            if let Argument::ObjectExpression(object) = argument {
+                check_prop_keys(ctx, &component.name, None, object, &component.props);
+            }
+        }
+    }
 }
 
 fn unknown_export(ctx: &Ctx, imports: &[&ImportDeclaration]) {
@@ -2515,6 +2772,7 @@ pub fn run(ctx: &Ctx) {
     component_name_rule(ctx, &imports);
     import_source_rule(ctx, &imports);
     unknown_export(ctx, &imports);
+    component_props(ctx, &imports);
     icons_by_name(ctx);
     accessible_names(ctx, &imports);
     exact_dependency_versions(ctx);

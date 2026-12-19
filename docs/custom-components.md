@@ -142,8 +142,10 @@ shares these too. See **[Standard components](std-components.md)** for the reaso
 
 - **Separate props from children by type.** A plain object is the props. Everything else is content.
   Take one props object.
-- **Accept only the documented props.** Warn about an unknown prop, and about a value outside the
-  allowed list, then use the default. Never forward an arbitrary attribute to an inner element.
+- **Accept only the documented props.** Declare them in `props`, see
+  **[Components](components.md)**. imp then warns about an unknown prop and a value of the wrong
+  type, and `imp lint` reports both. Use the default for a value outside the allowed list. Never
+  forward an arbitrary attribute to an inner element.
 - **Let a prop that changes take a state.** Subscribe with `watch(self, ...)` and update the one
   attribute in place. Do not render the component again.
 - **Add no outer margin.** Spacing between two things is the job of whatever lays them out.

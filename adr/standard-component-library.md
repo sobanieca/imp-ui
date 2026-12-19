@@ -64,12 +64,20 @@ has a folder. Nothing in `std/` is privileged. It imports the same surface as an
   of that rule, and not one per component. What a component adds on top is validation, and not a
   different call shape.
 - **A component has a closed, documented set of props.** Each component declares that set as the
-  `props` list of its definition. So `defineComponent` can check every call against it. A standard
+  `props` shape of its definition, as a custom component does (`component-props`). So
+  `defineComponent` can check every call against it. An allowed list of values names the constant
+  that the styles of the component use, such as `size: SIZES`. A standard
   component does not forward an arbitrary prop onto an inner element. The boundary is the point. imp
   **logs an unknown prop, and a value outside the allowed list of a prop, through the shared
   `impLogger`, and the component continues** with its default. That is consistent with the
   log-and-continue posture of the rest of the library, and it is never fatal for a mistake about
-  appearance.
+  appearance. The shape check logs an unknown prop and a value outside an allowed list. Then
+  `setup` takes the default through `allowedOr`, which does not log the value again. `oneOf` logs
+  a value that the shape cannot see, such as a palette name or the value of a state.
+- **The lint reads the same shapes.** `imp lint` reads the `props` of each definition in the
+  embedded library, so a rename of a prop fails `imp lint` in every app, and no second list can
+  drift from the components. A library test fails when the lint cannot read the props of a
+  component.
 - **A prop that the documentation marks as _live_ accepts a value with the shape of a state**, which
   is anything with `get` and `watch`, and it also accepts a plain value. The component subscribes
   with `watch(self, fn)`, which ends with the mount, and updates the one element property in place.

@@ -84,7 +84,8 @@ Pass one props object per call. Compose the props into a single object before th
 
 **A component accepts its documented props only.** It does not forward an unknown prop to an inner
 element. imp logs a prop that it does not recognize, and a value outside the allowed list, and the
-component uses its default. Your app keeps running.
+component uses its default. Your app keeps running. The `imp/component-props` lint rule reports an
+unknown prop, and a literal value of the wrong type, before you run the app.
 
 **Every control is as tall as a button of the same size.** A text field, a select, a date picker, a
 combo box and a button share one height, so a form row has one top edge and one bottom edge. A

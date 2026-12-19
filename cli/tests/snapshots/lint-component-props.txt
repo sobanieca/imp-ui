@@ -1,0 +1,51 @@
+$ imp lint app.js card.js  (cwd: tests/fixtures/lint-component-props)
+exit code: 1
+
+--- stdout ---
+(empty)
+
+--- stderr ---
+error[imp/component-props]: shell: unknown prop 'tenant' - did you mean 'tenantSelector'? Supported props are 'map', 'nav', 'logo', 'tenantSelector', 'navbar', 'sidebar', 'navbarExtras', 'sidebarExtras', 'footer', 'breadcrumbs', 'signIn', 'navOpen', 'background', 'gap', 'maxWidth', 'effect', 'events'
+ --> app.js:13:9
+
+error[imp/component-props]: shell: unknown 'navbar' key 'items' - supported keys are 'label', 'background', 'hidden'
+ --> app.js:13:55
+
+error[imp/component-props]: shell: 'effect' must be one of 'none', 'fade', 'slide', 'zoom' - got 'spin'
+ --> app.js:13:76
+
+error[imp/component-props]: button: unknown prop 'lable' - did you mean 'label'? Supported props are 'variant', 'size', 'disabled', 'loading', 'block', 'square', 'label', 'pressed', 'expanded', 'haspopup', 'popoverTarget', 'popoverAction', 'submit', 'hold', 'keys', 'events'
+ --> app.js:14:16
+
+error[imp/component-props]: button: 'variant' must be one of 'default', 'primary', 'ghost', 'danger', 'link' - got 'primry'
+ --> app.js:14:40
+
+error[imp/component-props]: button: 'disabled' must be true or false - got 'no'
+ --> app.js:14:60
+
+error[imp/component-props]: userCard: unknown prop 'avatar' - supported props are 'name', 'description', 'picture', 'href', 'compact', 'events'
+ --> app.js:16:42
+
+error[imp/component-props]: demo-card: unknown prop 'titel' - did you mean 'title'? Supported props are 'title', 'size', 'open', 'onOpen', 'items', 'link'
+ --> app.js:18:9
+
+error[imp/component-props]: demo-card: 'size' must be one of 'sm', 'md', 'lg' - got 'xl'
+ --> app.js:19:15
+
+error[imp/component-props]: demo-card: 'open' must be true or false - got 1
+ --> app.js:20:15
+
+error[imp/component-props]: demo-card: unknown 'items[0]' key 'lable' - did you mean 'label'? Supported keys are 'id', 'label'
+ --> app.js:21:26
+
+error[imp/component-props]: demo-card: unknown 'link' key 'text' - supported keys are 'href', 'label'
+ --> app.js:22:28
+
+error[imp/component-props]: demo-card: 'onOpen' must be a function - got 'save'
+ --> app.js:24:25
+
+error[imp/component-props]: component 'demo-badge': a list of allowed values holds strings or numbers - a shape value is null, '', 0, true, a function, [], [shape], a list of allowed values or an object of shapes
+ --> card.js:21:10
+
+Found 14 problems
+Checked 2 files

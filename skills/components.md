@@ -34,10 +34,48 @@ in `styles`.
 | `onMount(self, ...args)`      | nothing | after imp places the DOM and the browser lays it out. Focus, measure, scroll here.   |
 | `onRemove(self, ...args)`     | nothing | on removal, before imp empties the shadow root. Can be `async`.                      |
 | `styles`                      | -       | a CSS string. imp compiles it once per component, scoped to the shadow root.         |
+| `props`                       | -       | the shape of the props object: imp and `imp lint` check each call against it.        |
 
 A key that returns DOM is a noun. A key named `on*` is an effect, and imp discards its return value.
 `...args` are the arguments of the factory call, without a change. So `profile({ id: 42 })` gives
 `setup(self, { id: 42 })`. Only `setup` is required.
+
+## `props` - the shape of the props
+
+```js
+const SIZES = ['sm', 'md', 'lg']
+
+export const card = component('my-app-card', {
+  props: {
+    title: '',
+    count: 0,
+    open: true,
+    onOpen: () => {},
+    size: SIZES,
+    items: [{ id: null, label: '' }],
+    link: { href: '', label: '' },
+    content: null,
+  },
+  setup: (self, { title } = {}) => div(title),
+})
+```
+
+| Value      | Means                      | Value          | Means                             |
+| ---------- | -------------------------- | -------------- | --------------------------------- |
+| `''`       | string                     | `['a', 'b']`   | one of these (2+ strings/numbers) |
+| `0`        | number                     | `[]`           | any array                         |
+| `true`     | boolean (`false` is equal) | `[shape]`      | array of items of that shape      |
+| `() => {}` | function                   | `{ k: shape }` | object with these keys only       |
+| `null`     | anything, not checked      |                |                                   |
+
+- imp warns in development about an unknown prop or a value of the wrong type. `imp build` removes
+  the checks. `imp lint` reports the same mistakes in every file that calls the component, as
+  `imp/component-props`.
+- Every prop is optional. `undefined`, `null` and a state always pass. An object shape checks only a
+  plain object, so DOM or `false` passes.
+- A value of more than one type is `null`. The shape gives no defaults.
+- Write `props` as literals, or constants of literals (`size: SIZES`), so `imp lint` can read it.
+- `setup` receives the call arguments unchanged.
 
 ## self
 

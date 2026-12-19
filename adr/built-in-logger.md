@@ -33,7 +33,8 @@ imp adds no new configuration.
   tree in `cli/src/dev-logs.rs`. The `manualPureFunctions` option of the bundler is not enough: it
   drops the call but keeps each `${...}` of the message, and each condition in front of the call.
   The pass matches the callee by name, so library code always calls `impLogger.<level>(...)`
-  directly, never through an alias.
+  directly, never through an alias. The same pass removes each call of the props checks,
+  `checkProps(...)` and `checkShape(...)`, because they only warn (`component-props`).
 - **The level comes from the environment.** It is the `IMP_LOG_LEVEL` value in the selected
   environment file. imp reads it from the injected `env` object on first use, and remembers it. imp
   warns about an unknown value, and falls back to the default. `setLogLevel` overrides the level at

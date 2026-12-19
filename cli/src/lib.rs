@@ -13,6 +13,8 @@ pub mod cache_dir;
 pub mod cdp;
 pub mod cli;
 pub mod colors;
+#[path = "component-props.rs"]
+pub mod component_props;
 pub mod config;
 #[path = "dead-code.rs"]
 pub mod dead_code;

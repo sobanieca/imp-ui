@@ -534,6 +534,41 @@ error[imp/unknown-export]: 'luHome' is not exported by 'imp/icons' - no icon has
  --> src/app.js:2:10
 ```
 
+### `imp/component-props`
+
+A component that declares `props` accepts only the props in it, see
+**[Components](components.md)**. Every standard component declares them. A wrong prop does nothing,
+and only the browser console shows the mistake. The rule reports it as you write it: a typo, a prop
+that a new version renamed, or a literal value of the wrong type. It checks the calls of a component
+from `imp/std`, from the same file, or from another file of your project:
+
+```js
+import { button } from 'imp/std'
+import { shell } from 'imp/std/shell'
+import { card } from './card.js'
+
+shell({ tenant: picker, navbar: { label: 'Main', items: [] } })
+button({ variant: 'primry', disabled: 'no' })
+card({ size: 'xl', links: [{ href: '/', text: 'Home' }] })
+```
+
+```
+error[imp/component-props]: shell: unknown prop 'tenant' - did you mean 'tenantSelector'? Supported props are 'map', 'nav', 'logo', 'tenantSelector', ...
+error[imp/component-props]: shell: unknown 'navbar' key 'items' - supported keys are 'label', 'background', 'hidden'
+error[imp/component-props]: button: 'variant' must be one of 'default', 'primary', 'ghost', 'danger', 'link' - got 'primry'
+error[imp/component-props]: button: 'disabled' must be true or false - got 'no'
+error[imp/component-props]: my-app-card: 'size' must be one of 'sm', 'md', 'lg' - got 'xl'
+error[imp/component-props]: my-app-card: unknown 'links[0]' key 'text' - supported keys are 'href', 'label'
+```
+
+The rule checks the keys of each object literal that you pass, and each value that is a literal: a
+string, a number, `true` or `false`, a function, an array or an object. It does not check a value
+that it cannot see, such as a variable, a call or a state, or the keys that a spread brings in. It
+follows the imports of your own modules, re-exports included, but not a package.
+
+The rule also reports a `props` that it cannot read, at the component that declares it. Write
+`props` as literals, or as constants of literals, so the rule can check every call.
+
 ### `imp/icons-by-name`
 
 `imp/icons` holds the whole Lucide set. That is 2199 icons, and 539 kB of drawing data. An app pays

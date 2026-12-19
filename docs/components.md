@@ -63,7 +63,7 @@ from outside that targets the tag always wins for the host element itself.
 
 ## The definition object
 
-`component(name, definition)` takes the name and an object with up to six entries. A key that
+`component(name, definition)` takes the name and an object with up to seven entries. A key that
 returns DOM is a noun. A key named `on*` is an effect, and imp discards what it returns.
 
 ### `setup(self, ...args)` - required
@@ -154,6 +154,61 @@ resource stored on `self` itself never needs this check, because each mount gets
 
 `styles` is the CSS of the component, as a string. It applies inside this component only. See
 _Styling_ below.
+
+### `props` - optional
+
+`props` describes the props object that the component accepts. Each key is a prop, and each value
+is an example of its type:
+
+```js
+const SIZES = ['sm', 'md', 'lg']
+
+export const profileCard = component('my-app-profile-card', {
+  props: {
+    name: '',
+    age: 0,
+    online: true,
+    onOpen: () => {},
+    size: SIZES,
+    tags: [''],
+    links: [{ href: '', label: '' }],
+    address: { city: '', street: '' },
+    avatar: null,
+  },
+  setup: (self, { name, size = 'md' } = {}) => div({ class: size }, name),
+})
+```
+
+| Value in `props`      | The prop takes                                        |
+| --------------------- | ----------------------------------------------------- |
+| `''`                  | a string                                              |
+| `0`                   | a number                                              |
+| `true` or `false`     | `true` or `false`                                     |
+| `() => {}`            | a function                                            |
+| `['sm', 'md', 'lg']`  | one of these values (two or more, strings or numbers) |
+| `[]`                  | an array                                              |
+| `[shape]`             | an array whose items match the shape                  |
+| `{ key: shape, ... }` | an object with these keys only                        |
+| `null`                | anything, not checked                                 |
+
+With `props`, imp checks each call of the factory in development. It warns about a prop that is not
+in the list, and about a value of the wrong type. A nested object and the items of an array are
+checked key by key, the first 20 items of a long array included. `imp build` removes the checks, so
+they cost nothing in production. `imp lint` reads the same `props` and reports the same mistakes
+before you run the app, also in the calls of other files, see **[Linting](lint.md)**.
+
+The shape describes types only. It gives no default value: `true` and `false` mean the same thing.
+A few rules keep the check free of false alarms:
+
+- **Every prop is optional.** A missing prop, `undefined` and `null` always pass.
+- **A state always passes**, because a prop that changes takes a state, and the check cannot see the
+  value that the state holds.
+- **An object shape checks only a plain object.** Any other value, such as a DOM node or `false`,
+  passes. So a prop that takes content or data checks the keys of the data.
+- **A prop that takes values of more than one type is `null`.**
+
+Write `props` as literals, or as constants of literals, such as `size: SIZES`. Then `imp lint` can
+read it. `setup` still receives the arguments of the call without a change.
 
 ## self
 

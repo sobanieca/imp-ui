@@ -140,8 +140,9 @@ Rules an agent gets wrong:
 ## Props: the shared contract
 
 - A plain object is the props. Everything else is the content. Take one props object.
-- Accept the documented props only. Warn on an unknown prop or value, then use the default. Forward
-  nothing to an inner element.
+- Accept the documented props only. Declare them in `props`, see [components](components.md). imp
+  warns on an unknown prop or a wrong value, and `imp lint` reports both. Use the default for a value
+  outside the allowed list. Forward nothing to an inner element.
 - A prop that changes takes a state. `watch(self, ...)` it and update the one attribute in place.
 - Add no outer margin. The layout around the component owns the spacing.
 - A component that is a box sets `:host { display: block }`. The default host is

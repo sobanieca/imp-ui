@@ -32,6 +32,7 @@ pub fn names_in(source: &str) -> Vec<NameUse> {
     }
     let ctx = Ctx {
         source,
+        file: None,
         semantic: &parsed.semantic,
         dependency_aliases: &[],
         findings: RefCell::new(Vec::new()),
