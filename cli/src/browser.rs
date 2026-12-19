@@ -413,6 +413,8 @@ impl Drop for Chrome {
 
 pub trait RunnerPage {
     fn failure(&mut self) -> Option<String>;
+    /// `what` went wrong, with what the browser said last.
+    fn explain(&self, what: &str) -> String;
 }
 
 const BROWSER_EXITED: &str = "the browser exited before the tests finished";
@@ -422,6 +424,10 @@ const DEVTOOLS_TIMEOUT: Duration = Duration::from_secs(30);
 impl RunnerPage for Chrome {
     fn failure(&mut self) -> Option<String> {
         self.exited().then(|| self.failure_report(BROWSER_EXITED))
+    }
+
+    fn explain(&self, what: &str) -> String {
+        self.failure_report(what)
     }
 }
 
@@ -516,6 +522,10 @@ impl RunnerPage for IsolatedPage<'_> {
             .cdp
             .crashed(&self.target)
             .then(|| PAGE_CRASHED.to_string())
+    }
+
+    fn explain(&self, what: &str) -> String {
+        self.browser.chrome.lock().unwrap().failure_report(what)
     }
 }
 

@@ -208,6 +208,8 @@ fn bundle_test_file(file: &Path, root: &Path, dependencies: &[String]) -> Result
 
 struct Run {
     activity: Mutex<Instant>,
+    /// The last request of the page, to tell a page that never loaded from one that stalled.
+    last_request: Mutex<Option<String>>,
     lines: Mutex<Vec<String>>,
     done: Mutex<Option<Counts>>,
     ready: Condvar,
@@ -365,6 +367,7 @@ struct Runner {
 fn serve_runner(options: FileRun) -> Result<Runner> {
     let state = Arc::new(Run {
         activity: Mutex::new(Instant::now()),
+        last_request: Mutex::new(None),
         lines: Mutex::new(Vec::new()),
         done: Mutex::new(None),
         ready: Condvar::new(),
@@ -408,6 +411,7 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
     let handler = move |request: Request| -> Response {
         *handler_state.activity.lock().unwrap() = Instant::now();
         let path = request.path.as_str();
+        *handler_state.last_request.lock().unwrap() = Some(format!("{} {path}", request.method));
         match (request.method.as_str(), path) {
             ("GET", "/") => Response::new(200, "text/html; charset=utf-8", runner_page()),
             ("GET", "/favicon.ico") => Response::empty(204),
@@ -574,9 +578,16 @@ fn await_counts(state: &Run, page: &mut dyn RunnerPage, idle_limit: Duration) ->
             let after = last
                 .map(|line| format!(" after '{}'", line.trim()))
                 .unwrap_or_default();
+            let request = match state.last_request.lock().unwrap().clone() {
+                Some(request) => format!(" (its last request was {request})"),
+                None => " (the browser never loaded it)".to_string(),
+            };
             bail!(
-                "the page stopped responding for {} seconds{after} - a test blocks the page, or navigates it away",
-                idle.as_secs()
+                "{}",
+                page.explain(&format!(
+                    "the page stopped responding for {} seconds{after}{request} - a test blocks the page, or navigates it away",
+                    idle.as_secs()
+                ))
             );
         }
     }
