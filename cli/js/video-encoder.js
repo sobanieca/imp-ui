@@ -42,7 +42,9 @@ export async function frameSize(blob) {
   return size
 }
 
-export async function encodeMp4(frames, { fps, bitrate }) {
+// `alive` runs once per second of video. imp stops a runner page that sends no request for two
+// minutes, and a long video takes more time than that to encode.
+export async function encodeMp4(frames, { fps, bitrate, alive }) {
   const { width, height } = await frameSize(frames[0].blob)
   const samples = []
   let description = null
@@ -73,8 +75,10 @@ export async function encodeMp4(frames, { fps, bitrate }) {
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext('2d')
   const keyInterval = Math.max(1, Math.round(fps * KEYFRAME_SECONDS))
+  const aliveInterval = Math.ceil(fps)
   for (const [index, { blob, timestamp }] of frames.entries()) {
     if (failure) break
+    if (index % aliveInterval === 0) await alive()
     const bitmap = await createImageBitmap(blob)
     context.drawImage(bitmap, 0, 0)
     bitmap.close()

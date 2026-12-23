@@ -62,7 +62,7 @@ fn current_build() -> Option<Build> {
 
 fn system_browsers() -> (&'static [&'static str], &'static [&'static str]) {
     match std::env::consts::OS {
-        "linux" => (
+        "linux" | "android" => (
             &[
                 "google-chrome",
                 "google-chrome-stable",

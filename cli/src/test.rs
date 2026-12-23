@@ -859,13 +859,29 @@ fn run_unit_files(
     )
 }
 
+/// The path of the running binary. Termux starts programs through Android's
+/// linker, so there the running executable is the linker, and termux-exec
+/// passes the path of the program in `TERMUX_EXEC__PROC_SELF_EXE`.
+fn current_binary() -> std::io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    let program = std::env::var_os("TERMUX_EXEC__PROC_SELF_EXE").map(PathBuf::from);
+    program_path(exe, program).canonicalize()
+}
+
+fn program_path(exe: PathBuf, program: Option<PathBuf>) -> PathBuf {
+    match program {
+        Some(program) if exe.ends_with("linker64") => program,
+        _ => exe,
+    }
+}
+
 fn run_spec_files(
     suite: &Suite,
     files: &[PathBuf],
     jobs: usize,
     passthrough: &[String],
 ) -> Result<Vec<WorkerResult>> {
-    let executable = std::env::current_exe()?;
+    let executable = current_binary()?;
     Ok(run_pool(files.len(), jobs, |_: &mut (), index| {
         let output = std::process::Command::new(&executable)
             .arg(suite.command.name())

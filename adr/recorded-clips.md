@@ -74,8 +74,8 @@ app, opens a page, and runs the file with the e2e runner. Each test gets `record
   the same as `imp start --env`. `imp test` takes the same flag for a spec.
 - **A clip test has a timeout of 10 minutes.** A frame costs one screenshot, so a clip of 15
   seconds at 30 fps takes 450 screenshots, longer than the 30 seconds of a spec. Each request of the
-  runner page counts as activity, and the capture sends one per second of clip, so the idle limit
-  of the runner does not stop a long capture or encode.
+  runner page counts as activity. The capture and the encode each send one per second of clip, so
+  the idle limit of the runner does not stop a long capture or a long encode.
 - **Several clip files run in parallel.** Like `imp test --e2e`, `imp clip` starts one subprocess
   per file, and `--jobs <n>` caps the number. One clip file runs in the imp process, with its full
   output.

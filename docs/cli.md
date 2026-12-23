@@ -19,8 +19,8 @@ development does, so what you tested is what you ship.
 
 ## Installation
 
-`imp` ships as one self-contained binary, for macOS, Linux and Windows, on x64 and on arm64. On
-macOS and on Linux, the install script detects your platform, downloads the latest binary, and puts
+`imp` ships as one self-contained binary, for macOS, Linux and Windows, on x64 and on arm64, and
+for Android on arm64 (in Termux). On macOS, on Linux and in Termux, the install script detects your platform, downloads the latest binary, and puts
 it on your `PATH`:
 
 ```sh
@@ -50,7 +50,7 @@ irm https://imp-ui.com/install.ps1 | iex
 ```
 
 The asset names are `imp-linux-x64`, `imp-linux-arm64`, `imp-macos-x64`, `imp-macos-arm64`,
-`imp-windows-x64.exe` and `imp-windows-arm64.exe`. Each asset has a `.sha256` file beside it, and
+`imp-windows-x64.exe`, `imp-windows-arm64.exe` and `imp-android-arm64`. Each asset has a `.sha256` file beside it, and
 both scripts verify it. The Linux binaries are static, so they run on every distribution, also on
 Alpine. To confirm the install, run `imp --version`. It prints the version that the binary runs.
 

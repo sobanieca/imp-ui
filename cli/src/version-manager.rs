@@ -24,10 +24,11 @@ fn platform_slug() -> Result<&'static str> {
         ("macos", "aarch64") => "macos-arm64",
         ("linux", "x86_64") => "linux-x64",
         ("linux", "aarch64") => "linux-arm64",
+        ("android", "aarch64") => "android-arm64",
         ("windows", "x86_64") => "windows-x64",
         ("windows", "aarch64") => "windows-arm64",
         (os, arch) => bail!(
-            "imp does not ship a binary for {os}/{arch} - supported platforms are macOS, Linux and Windows on x64 or arm64"
+            "imp does not ship a binary for {os}/{arch} - supported platforms are macOS, Linux and Windows on x64 or arm64, and Android on arm64"
         ),
     })
 }

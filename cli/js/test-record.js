@@ -71,6 +71,8 @@ export function createRecorder({ page, post, registry, format, log, warn }) {
     let stopped = false
     let still
 
+    const alive = () => post('/@imp/alive', {})
+
     const step = () =>
       page.evaluate(
         (key, ms) => {
@@ -91,7 +93,7 @@ export function createRecorder({ page, post, registry, format, log, warn }) {
         optimizeForSpeed: true,
       })
       frames.push(pngBlob(data))
-      if (frames.length % Math.ceil(fps) === 0) await post('/@imp/alive', {})
+      if (frames.length % Math.ceil(fps) === 0) await alive()
     }
 
     const timedFrames = () =>
@@ -122,7 +124,7 @@ export function createRecorder({ page, post, registry, format, log, warn }) {
       let rate = bitrate ?? defaultBitrate(width, height, fps)
       if (maxBytes) rate = Math.min(rate, (maxBytes * 8) / seconds)
       for (let attempt = 1; ; attempt++) {
-        const encoded = await encodeMp4(timed, { fps, bitrate: rate })
+        const encoded = await encodeMp4(timed, { fps, bitrate: rate, alive })
         const result = await saved(await post('/@imp/clip', { test: name, maxBytes, ...encoded }))
         if (result.written) {
           return { ...result, warning: lowBitrate(result.path, rate, { width, height, seconds }) }

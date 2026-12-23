@@ -315,7 +315,11 @@ async function specVideo(frames, options) {
   const bitmap = await createImageBitmap(timed[0].blob)
   const bitrate = defaultBitrate(bitmap.width, bitmap.height, options.fps)
   bitmap.close()
-  return encodeMp4(timed, { fps: options.fps, bitrate })
+  return encodeMp4(timed, {
+    fps: options.fps,
+    bitrate,
+    alive: () => post('/@imp/alive', {}),
+  })
 }
 
 async function runSpec() {

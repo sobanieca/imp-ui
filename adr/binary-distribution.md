@@ -24,31 +24,38 @@ mirrors the release mechanism of jsonr.
   `softprops/action-gh-release`. A second push with no change of the version does nothing, because
   the guard for an existing tag skips the build and the release. So the pipeline is safe to run on
   every push.
-- **Each binary is built and run on its own platform.** A cross-compiled binary that no job runs can
+- **Each binary is built and run on its own platform, except the one for Android.** A cross-compiled binary that no job runs can
   ship broken. So each target has a build job on a GitHub runner of the same OS and architecture:
   `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15-intel`, `macos-latest`, `windows-latest` and
   `windows-11-arm`. The job compiles the binary, then runs it as a smoke test. The binary must print
   the release version with `--version`. Then `init`, `build` and `test --unit` must pass in a
   temporary folder. The job uploads the binary and its checksum as a workflow artifact. The release
-  job downloads the six artifacts, verifies each checksum, and publishes them.
+  job downloads the seven artifacts, verifies each checksum, and publishes them.
 - **Only one release job runs at a time.** The release job is in the concurrency group `release`,
   and it never cancels a release in progress. It checks for the tag again before it publishes. So
   two pushes of the same version cannot publish twice. GitHub keeps one waiting job per group, so a
   newer waiting release job replaces an older one that waits.
-- **There are six targets.** They are `x86_64` and `aarch64` for `linux`, `macos` and `windows`.
+- **There are seven targets.** They are `x86_64` and `aarch64` for `linux`, `macos` and `windows`, and
+  `aarch64` for `android`.
   Each build job compiles its target with
   `cargo build --release --package imp --target <triple>`. So a release binary embeds exactly what
   the binary that the tests ran embeds: the library without its `public/` fonts, the browser
   modules, the templates, the browser driver, the skills and the licence notices, see
   `cli/build.rs`. The release profile turns on link-time optimization and strips the symbols. imp
   names an asset `imp-{os}-{arch}`, and adds `.exe`
-  on Windows. `{os}` is `linux`, `macos` or `windows`. `{arch}` is `x64` or `arm64`.
+  on Windows. `{os}` is `linux`, `macos`, `windows` or `android`. `{arch}` is `x64` or `arm64`.
 - **The Linux binaries are static.** The two Linux targets are `x86_64-unknown-linux-musl` and
   `aarch64-unknown-linux-musl`. A `gnu` binary links the glibc of the system, and it needs the glibc
   version of the build runner or a newer one. A release built on a new runner image then failed to
   start on Debian 13. A musl binary contains its C library, so it runs on every Linux distribution.
   The build job installs `musl-tools`, and compiles the C code of the dependencies with `musl-gcc`.
   After the compile, the job fails when `objdump -p` shows a `NEEDED` library in the binary.
+- **Android has a binary of its own, for Termux.** Termux starts programs through Android's
+  `linker64`, which refuses a static musl binary. The build job runs on `ubuntu-latest` with the target
+  `aarch64-linux-android` and the Android NDK of the runner. It copies the arm64 musl bindings of
+  `rquickjs`, which ships none for Android. The job then runs `--version`, `init` and `build` in QEMU,
+  with the `linker64` and libc of Android 16 from a pinned Google prebuilt. There is no x64 build for
+  Android. A project that pins a version older than 0.1.21 has no binary to download on Android.
 - **A musl binary uses mimalloc.** The allocator of musl made `imp build` and `imp lint` about 1.5
   times slower than the `gnu` binary. With `mimalloc` as the global allocator, the two take the same
   time. The other targets keep the allocator of the system.

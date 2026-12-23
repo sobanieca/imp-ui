@@ -134,6 +134,9 @@ jobs:
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
             asset: imp-linux-arm64
+          - runner: ubuntu-latest
+            target: aarch64-linux-android
+            asset: imp-android-arm64
           - runner: macos-15-intel
             target: x86_64-apple-darwin
             asset: imp-macos-x64
@@ -162,39 +165,38 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
       - name: Install the musl C toolchain
-        if: runner.os == 'Linux'
+        if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Set up the Android build
+        if: contains(matrix.target, 'android')
+        run: |
+          ndk="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "CC_aarch64_linux_android=$ndk/aarch64-linux-android24-clang"
+            echo "AR_aarch64_linux_android=$ndk/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$ndk/aarch64-linux-android24-clang"
+          } >> "$GITHUB_ENV"
+          # rquickjs ships no bindings for Android, and the ones for arm64 Linux are the same.
+          cargo fetch --locked
+          for bindings in ~/.cargo/registry/src/*/rquickjs-sys-*/src/bindings; do
+            cp "$bindings/aarch64-unknown-linux-musl.rs" "$bindings/aarch64-linux-android.rs"
+          done
 
       - name: Compile ${{ matrix.asset }}
         env:
           CC_x86_64_unknown_linux_musl: musl-gcc
           CC_aarch64_unknown_linux_musl: musl-gcc
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
         run: |
-          # Rust links x86_64 musl binaries as static-pie, but aarch64 ones at a fixed address
-          # (ET_EXEC). Termux runs programs through Android's linker64, which only loads
-          # position-independent executables ("unexpected e_type: 2"), so link the aarch64
-          # binary as static-pie: musl-gcc adds musl's self-relocating rcrt1.o, and Rust's
-          # self-contained folder still provides libunwind.a and libc.a.
-          if [ "${{ matrix.target }}" = aarch64-unknown-linux-musl ]; then
-            self_contained="$(rustc --print sysroot)/lib/rustlib/${{ matrix.target }}/lib/self-contained"
-            export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C link-self-contained=no -L native=${self_contained} -C link-arg=-static-pie"
-          fi
           cargo build --locked --release --package imp --target ${{ matrix.target }}
           suffix=""
           case "${{ matrix.target }}" in *windows*) suffix=".exe" ;; esac
           cp "target/${{ matrix.target }}/release/imp${suffix}" "${{ matrix.asset }}"
 
-      - name: ${{ matrix.asset }} links no shared library and is static-pie
-        if: runner.os == 'Linux'
+      - name: ${{ matrix.asset }} links no shared library
+        if: contains(matrix.target, 'musl')
         run: |
           if objdump -p "${{ matrix.asset }}" | grep NEEDED; then
             echo "${{ matrix.asset }} must be a static binary"
-            exit 1
-          fi
-          file "${{ matrix.asset }}"
-          if ! file "${{ matrix.asset }}" | grep -q 'static-pie linked'; then
-            echo "${{ matrix.asset }} must be static-pie, so Termux on Android can run it"
             exit 1
           fi
 
@@ -207,7 +209,33 @@ jobs:
           sudo apt-get install -y chromium-browser
           chromium-browser --version
 
+      # Termux on Android starts programs through Android's linker64, which refuses binaries
+      # that other loaders accept. This runs the binary with the linker of Android 16.
+      - name: Run with Android's linker
+        if: contains(matrix.target, 'android')
+        run: |
+          sudo apt-get update && sudo apt-get install -y qemu-user
+          runtime=https://android.googlesource.com/platform/prebuilts/runtime/+/224a13857d4487d49ebd0456f990bd18735f3dae/mainline/runtime/apex/com.android.runtime-arm64.apex
+          curl -fsSL --retry 5 "$runtime?format=TEXT" | base64 -d > "$RUNNER_TEMP/runtime.apex"
+          echo "83bf0dce249728dae48149b80d28b48115c54adad95a352120d58a6ac669d1fc  $RUNNER_TEMP/runtime.apex" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/runtime.apex" apex_payload.img -d "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/android"
+          /sbin/debugfs -R "rdump / $RUNNER_TEMP/android" "$RUNNER_TEMP/apex_payload.img"
+          binary="$PWD/${{ matrix.asset }}"
+          imp() {
+            qemu-aarch64 -E LD_LIBRARY_PATH="$RUNNER_TEMP/android/lib64/bionic" "$RUNNER_TEMP/android/bin/linker64" "$binary" "$@"
+          }
+          version="$(imp --version)"
+          echo "$version"
+          test "$version" = "${{ needs.version.outputs.version }}"
+          cd "$(mktemp -d)"
+          imp init app
+          cd app
+          imp build
+          test -f dist/index.html
+
       - name: Smoke test ${{ matrix.asset }}
+        if: ${{ !contains(matrix.target, 'android') }}
         run: |
           binary="$PWD/${{ matrix.asset }}"
           reported="$("$binary" --version | tr -d '\r')"
@@ -273,7 +301,7 @@ jobs:
         if: steps.tag.outputs.exists == 'false'
         working-directory: release
         run: |
-          test "$(ls *.sha256 | wc -l)" -eq 6
+          test "$(ls *.sha256 | wc -l)" -eq 7
           sha256sum --check --strict *.sha256
 
       - name: Create release
@@ -290,6 +318,8 @@ jobs:
             release/imp-linux-x64.sha256
             release/imp-linux-arm64
             release/imp-linux-arm64.sha256
+            release/imp-android-arm64
+            release/imp-android-arm64.sha256
             release/imp-macos-x64
             release/imp-macos-x64.sha256
             release/imp-macos-arm64
