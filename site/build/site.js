@@ -51,6 +51,7 @@ const PAGE_ORDER = [
   'theming',
   'i18n',
   'http',
+  'socket',
   'logging',
   'analytics',
   'build-flags',

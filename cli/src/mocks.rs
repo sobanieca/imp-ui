@@ -1,9 +1,10 @@
 use crate::bundler::{Assets, Format, ImpLibrary, Options, VirtualModule, bundle};
-use crate::http_server::Response;
+use crate::http_server::{Request, Response, percent_decode};
 use crate::logger;
 use crate::paths::posix;
 use crate::script_engine::{install_console, message_of, run_jobs};
 use crate::service_worker::stamp_of;
+use crate::websocket::{self, Outgoing};
 use rquickjs::function::Opt;
 use rquickjs::{Context, Ctx, Function, Object, Persistent, Runtime, Value};
 use serde_json::Value as Json;
@@ -11,7 +12,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -22,6 +23,8 @@ const SKIPPED_DIRECTORIES: [&str; 4] = [".git", "node_modules", "dist", ".imp"];
 const ENTRY_ID: &str = "imp-mocks-entry";
 const MISSING_FOLDER: &str = "missing";
 const NO_FILES: &str = "none";
+/// The close code of a server that starts again: the page can connect again at once.
+const SERVICE_RESTART: u16 = 1012;
 
 pub struct MockState {
     pub files: Vec<PathBuf>,
@@ -152,6 +155,9 @@ impl Mocks {
     fn settle(&self, next: Loaded) -> Loaded {
         let mut current = self.current.lock().unwrap();
         let changed = current.key != next.key;
+        if let Some(engine) = &current.engine {
+            engine.retire();
+        }
         *current = next.clone();
         drop(current);
         if changed {
@@ -254,6 +260,60 @@ impl Mocks {
         }
     }
 
+    /// Opens the socket of the first entry that takes the path, or gives nothing when no entry does.
+    pub fn open_socket(&self, request: &Request) -> Option<Response> {
+        let engine = self.load().engine?;
+        let query: serde_json::Map<String, Json> = request
+            .query
+            .split('&')
+            .filter(|pair| !pair.is_empty())
+            .map(|pair| {
+                let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+                (percent_decode(name), Json::from(percent_decode(value)))
+            })
+            .collect();
+        let headers: serde_json::Map<String, Json> = request
+            .headers
+            .iter()
+            .map(|(name, value)| (name.clone(), Json::from(value.as_str())))
+            .collect();
+        let description = serde_json::json!({
+            "method": request.method,
+            "url": format!("ws://{}{}", request.host(), request.target),
+            "path": request.path,
+            "query": query,
+            "headers": headers,
+            "body": null,
+        });
+        let (sender, outgoing) = mpsc::channel();
+        let id = NEXT_SOCKET.fetch_add(1, Ordering::Relaxed);
+        let jobs = engine.sender.lock().unwrap().clone();
+        let (reply, source) = mpsc::channel();
+        jobs.send(Job::OpenSocket {
+            id,
+            description: description.to_string(),
+            outgoing: sender.clone(),
+            reply,
+        })
+        .ok()?;
+        let source = source.recv().ok().flatten()?;
+        let label = format!("socket {}", request.path);
+        logger::info(&format!("mocks - {label} opened ({source})"));
+        let ended = jobs.clone();
+        Some(websocket::accept(
+            request,
+            sender,
+            outgoing,
+            move |text| {
+                let _ = jobs.send(Job::SocketText { id, text });
+            },
+            move |code, reason| {
+                logger::info(&format!("mocks - {label} closed {code}"));
+                let _ = ended.send(Job::SocketClosed { id, code, reason });
+            },
+        ))
+    }
+
     pub fn answer(&self, body: &[u8]) -> Response {
         let Ok(description) = serde_json::from_slice::<Json>(body) else {
             return Response::text(400, "mocks - the request description could not be read");
@@ -299,13 +359,36 @@ impl Loaded {
 
 type Reply = Result<Json, String>;
 
-struct Request {
-    description: String,
-    reply: mpsc::Sender<Reply>,
+static NEXT_SOCKET: AtomicU32 = AtomicU32::new(1);
+
+/// What the thread of the mocks does next.
+enum Job {
+    Answer {
+        description: String,
+        reply: mpsc::Sender<Reply>,
+    },
+    OpenSocket {
+        id: u32,
+        description: String,
+        outgoing: mpsc::Sender<Outgoing>,
+        /// Gets the entry that took the socket, if one did.
+        reply: mpsc::Sender<Option<String>>,
+    },
+    SocketText {
+        id: u32,
+        text: String,
+    },
+    SocketClosed {
+        id: u32,
+        code: u16,
+        reason: String,
+    },
+    /// Another load of the mocks took over.
+    Retire,
 }
 
 struct Engine {
-    sender: Mutex<mpsc::Sender<Request>>,
+    sender: Mutex<mpsc::Sender<Job>>,
     stopped: Arc<AtomicBool>,
 }
 
@@ -319,7 +402,39 @@ struct Timers {
 struct Shared {
     timers: Timers,
     replies: HashMap<u32, mpsc::Sender<Reply>>,
+    sockets: HashMap<u32, mpsc::Sender<Outgoing>>,
     problems: Vec<String>,
+}
+
+impl Shared {
+    fn close_sockets(&mut self) {
+        for (_, socket) in self.sockets.drain() {
+            let _ = socket.send(Outgoing::Close(
+                SERVICE_RESTART,
+                "the mocks load again".into(),
+            ));
+        }
+    }
+}
+
+/// The functions that the runtime of the mocks calls and offers.
+struct Functions {
+    answer: Persistent<Function<'static>>,
+    open_socket: Persistent<Function<'static>>,
+    socket_text: Persistent<Function<'static>>,
+    socket_closed: Persistent<Function<'static>>,
+}
+
+fn call<'js>(
+    ctx: &Ctx<'js>,
+    function: &Persistent<Function<'static>>,
+    arguments: impl rquickjs::function::IntoArgs<'js>,
+) -> Result<Value<'js>, String> {
+    function
+        .clone()
+        .restore(ctx)
+        .and_then(|function| function.call(arguments))
+        .map_err(|error| message_of(ctx, error))
 }
 
 fn install_globals(ctx: &Ctx<'_>, shared: &Rc<RefCell<Shared>>) -> rquickjs::Result<()> {
@@ -347,13 +462,14 @@ fn install_globals(ctx: &Ctx<'_>, shared: &Rc<RefCell<Shared>>) -> rquickjs::Res
     let timers = shared.clone();
     globals.set(
         "clearTimeout",
-        Function::new(ctx.clone(), move |id: Opt<u32>| {
-            if let Some(id) = id.0 {
+        Function::new(ctx.clone(), move |id: Opt<Value>| {
+            // As in a browser, a value that is no timer does nothing.
+            if let Some(id) = id.0.and_then(|id| id.as_number()) {
                 timers
                     .borrow_mut()
                     .timers
                     .due
-                    .retain(|(_, timer), _| *timer != id);
+                    .retain(|(_, timer), _| f64::from(*timer) != id);
             }
         })?,
     )?;
@@ -365,16 +481,16 @@ impl Engine {
         source: String,
         files: Vec<String>,
     ) -> Result<(Engine, Vec<String>, Vec<String>), String> {
-        let (sender, receiver) = mpsc::channel::<Request>();
+        let (sender, receiver) = mpsc::channel::<Job>();
         let (ready_sender, ready) = mpsc::channel();
         let stopped = Arc::new(AtomicBool::new(false));
         let stopped_flag = stopped.clone();
         std::thread::spawn(move || {
             let shared = Rc::new(RefCell::new(Shared::default()));
-            let started = (|| -> Result<(Context, Persistent<Function<'static>>), String> {
+            let started = (|| -> Result<(Context, Functions), String> {
                 let runtime = Runtime::new().map_err(|error| error.to_string())?;
                 let context = Context::full(&runtime).map_err(|error| error.to_string())?;
-                let answer = context.with(|ctx| -> Result<_, String> {
+                let created = context.with(|ctx| -> Result<_, String> {
                     install_globals(&ctx, &shared).map_err(|error| message_of(&ctx, error))?;
                     ctx.eval::<(), _>(source.as_str())
                         .map_err(|error| message_of(&ctx, error))?;
@@ -412,6 +528,31 @@ impl Engine {
                             }),
                         )
                         .map_err(|error| message_of(&ctx, error))?;
+                    let sockets = shared.clone();
+                    input
+                        .set(
+                            "sendText",
+                            Function::new(ctx.clone(), move |id: u32, text: String| {
+                                if let Some(socket) = sockets.borrow().sockets.get(&id) {
+                                    let _ = socket.send(Outgoing::Text(text));
+                                }
+                            }),
+                        )
+                        .map_err(|error| message_of(&ctx, error))?;
+                    let sockets = shared.clone();
+                    input
+                        .set(
+                            "closeSocket",
+                            Function::new(
+                                ctx.clone(),
+                                move |id: u32, code: u16, reason: String| {
+                                    if let Some(socket) = sockets.borrow_mut().sockets.remove(&id) {
+                                        let _ = socket.send(Outgoing::Close(code, reason));
+                                    }
+                                },
+                            ),
+                        )
+                        .map_err(|error| message_of(&ctx, error))?;
                     let runtime_source = format!(
                         "({})",
                         crate::browser_script::function_source("mock-runtime.js")
@@ -428,17 +569,26 @@ impl Engine {
                     let problems: Vec<String> = created
                         .get("problems")
                         .map_err(|error| message_of(&ctx, error))?;
-                    let answer: Function = created
-                        .get("answer")
-                        .map_err(|error| message_of(&ctx, error))?;
-                    Ok((sources, problems, Persistent::save(&ctx, answer)))
+                    let function = |name: &str| -> Result<Persistent<Function<'static>>, String> {
+                        created
+                            .get::<_, Function>(name)
+                            .map(|function| Persistent::save(&ctx, function))
+                            .map_err(|error| message_of(&ctx, error))
+                    };
+                    let functions = Functions {
+                        answer: function("answer")?,
+                        open_socket: function("openSocket")?,
+                        socket_text: function("socketText")?,
+                        socket_closed: function("socketClosed")?,
+                    };
+                    Ok((sources, problems, functions))
                 });
-                let (sources, problems, answer) = answer?;
+                let (sources, problems, functions) = created?;
                 run_jobs(&context)?;
                 let _ = ready_sender.send(Ok((sources, problems)));
-                Ok((context, answer))
+                Ok((context, functions))
             })();
-            let (context, answer) = match started {
+            let (context, functions) = match started {
                 Ok(started) => started,
                 Err(failure) => {
                     let _ = ready_sender.send(Err(failure));
@@ -449,7 +599,9 @@ impl Engine {
             let stop = |failure: String| {
                 logger::error(&format!("mocks - {failure}"));
                 stopped_flag.store(true, Ordering::SeqCst);
-                for (_, reply) in shared.borrow_mut().replies.drain() {
+                let mut shared = shared.borrow_mut();
+                shared.close_sockets();
+                for (_, reply) in shared.replies.drain() {
                     let _ = reply.send(Err(failure.clone()));
                 }
             };
@@ -463,20 +615,44 @@ impl Engine {
                     None => receiver.recv().map_err(|_| RecvTimeoutError::Disconnected),
                 };
                 let outcome = match received {
-                    Ok(request) => {
+                    Ok(Job::Answer { description, reply }) => {
                         next_request += 1;
                         let id = next_request;
-                        shared.borrow_mut().replies.insert(id, request.reply);
+                        shared.borrow_mut().replies.insert(id, reply);
                         context.with(|ctx| {
-                            let answer = answer
-                                .clone()
-                                .restore(&ctx)
-                                .map_err(|error| error.to_string())?;
-                            answer
-                                .call::<_, Value>((id, request.description))
-                                .map(|_| ())
-                                .map_err(|error| message_of(&ctx, error))
+                            call(&ctx, &functions.answer, (id, description)).map(|_| ())
                         })
+                    }
+                    Ok(Job::OpenSocket {
+                        id,
+                        description,
+                        outgoing,
+                        reply,
+                    }) => {
+                        shared.borrow_mut().sockets.insert(id, outgoing);
+                        let source = context.with(|ctx| {
+                            call(&ctx, &functions.open_socket, (id, description)).map(|source| {
+                                source.as_string().and_then(|text| text.to_string().ok())
+                            })
+                        });
+                        if !matches!(source, Ok(Some(_))) {
+                            shared.borrow_mut().sockets.remove(&id);
+                        }
+                        source.map(|source| {
+                            let _ = reply.send(source);
+                        })
+                    }
+                    Ok(Job::SocketText { id, text }) => context
+                        .with(|ctx| call(&ctx, &functions.socket_text, (id, text)).map(|_| ())),
+                    Ok(Job::SocketClosed { id, code, reason }) => {
+                        shared.borrow_mut().sockets.remove(&id);
+                        context.with(|ctx| {
+                            call(&ctx, &functions.socket_closed, (id, code, reason)).map(|_| ())
+                        })
+                    }
+                    Ok(Job::Retire) => {
+                        shared.borrow_mut().close_sockets();
+                        Ok(())
                     }
                     Err(RecvTimeoutError::Timeout) => {
                         let now = Instant::now();
@@ -527,16 +703,20 @@ impl Engine {
         }
     }
 
+    fn retire(&self) {
+        let _ = self.sender.lock().unwrap().send(Job::Retire);
+    }
+
     fn answer(&self, description: &Json) -> Reply {
         if self.stopped.load(Ordering::SeqCst) {
             return Err("the mocks stopped".into());
         }
         let (reply, receiver) = mpsc::channel();
-        let request = Request {
+        let job = Job::Answer {
             description: description.to_string(),
             reply,
         };
-        if self.sender.lock().unwrap().send(request).is_err() {
+        if self.sender.lock().unwrap().send(job).is_err() {
             return Err("the mocks stopped".into());
         }
         receiver

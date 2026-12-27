@@ -155,7 +155,7 @@ fn lines_of(geometry: &Value) -> Vec<String> {
 }
 
 fn fetch_json(name: &str) -> Result<Value> {
-    let fetched = imp::http_client::get(&source_url(name), &[], None)?;
+    let fetched = imp::http_client::get(&source_url(name), &[])?;
     if !fetched.ok() {
         bail!("{name}: {}", fetched.status);
     }

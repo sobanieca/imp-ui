@@ -9,6 +9,7 @@
       "api/i18n.js",
       "api/log.js",
       "api/http.js",
+      "api/socket.js",
       "api/icons.js",
       "api/service-worker.js",
       "api/analytics.js",

@@ -333,13 +333,13 @@ receives:
 const feed = component('my-app-feed', {
   setup: (self) => {
     const last = span('waiting...')
-    self.socket = new WebSocket('wss://example.com/feed')
-    self.socket.addEventListener('message', (event) => {
+    self.feed = new EventSource('/api/feed')
+    self.feed.addEventListener('message', (event) => {
       last.textContent = event.data
     })
     return span('latest: ', last)
   },
-  onRemove: (self) => self.socket.close(),
+  onRemove: (self) => self.feed.close(),
 })
 ```
 

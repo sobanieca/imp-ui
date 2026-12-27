@@ -32,6 +32,7 @@ exactly the public names. An implementation module stays internal, and app code 
 | `imp/i18n`           | `t`, `lang`, `dir`, `missingMessages`, `defaultMessages`                  |
 | `imp/log`            | `logger`, `createLogger`, `setLogLevel`, `logLevel`                       |
 | `imp/http`           | `initHttpClient`, `useHttpClient`, `createHttpClient`, `HttpError`        |
+| `imp/socket`         | `openSocket`, see `socket-client.md`                                      |
 | `imp/icons`          | One export per Lucide icon, see `bundled-icon-set.md`                     |
 | `imp/service-worker` | `startDevMode` and `precacheBuild`, see `service-worker-dev-mode.md`      |
 | `imp/analytics`      | `onAnalytics`, `batch`, `zone`, `track`, see `product-analytics.md`       |

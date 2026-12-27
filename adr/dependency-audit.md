@@ -19,10 +19,9 @@ One command, `imp audit`, reads the committed manifests of the declared dependen
   to `querybatch`, with that token as its `page_token`, until no query has a next page. It then
   reads each advisory that OSV returns. OSV needs no account and no key, and it merges the GitHub
   advisory database with other sources. imp sends nothing else.
-- **imp tries a busy request again.** On a 429 or a 5xx answer, imp waits and sends the request
-  again, four attempts at most. It waits as long as the `Retry-After` header asks, up to one minute.
-  With no header, it waits one second, then two, then four. A result list that does not match the
-  queries in length stops the audit, because a missing result would hide a package.
+- **imp tries a failed request again**, with the retry of every download, see `download-retries.md`.
+  A result list that does not match the queries in length stops the audit, because a missing result
+  would hide a package.
 - **The report is one block per affected package.** Each advisory shows its identifier, its severity
   when the source gives one, its summary, the first version that fixes it, and a link to the
   advisory.

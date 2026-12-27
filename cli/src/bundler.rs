@@ -78,7 +78,9 @@ pub struct Options {
     pub appended: HashMap<PathBuf, String>,
     pub embedded_aliases: HashMap<String, String>,
     pub flags: Option<Flags>,
-    pub reject_css: bool,
+    /// Rejects what works under `imp start` and not in the output: a CSS import, and a
+    /// `new URL('./file', import.meta.url)` of a file that the build does not ship.
+    pub reject_unshipped: bool,
     pub format: Format,
     pub minify: bool,
     pub assets: Assets,
@@ -108,7 +110,7 @@ impl Options {
             appended: HashMap::new(),
             embedded_aliases: HashMap::new(),
             flags: None,
-            reject_css: false,
+            reject_unshipped: false,
             format: Format::Esm,
             minify: false,
             assets: Assets::DataUrl,
@@ -237,6 +239,9 @@ struct State {
     imports: BTreeSet<(String, String, String)>,
     /// Every worker that a module starts: the module, the specifier of the worker.
     workers: BTreeSet<(String, String)>,
+    /// Every other file that a module names with `new URL('./file', import.meta.url)`: the module,
+    /// the specifier of the file.
+    asset_urls: BTreeSet<(String, String)>,
 }
 
 #[derive(Debug)]
@@ -264,7 +269,7 @@ struct PluginConfig {
     appended: HashMap<PathBuf, String>,
     embedded_aliases: HashMap<String, String>,
     flags: Option<Flags>,
-    reject_css: bool,
+    reject_unshipped: bool,
     assets: Assets,
     legal_external: bool,
     public_path: Option<String>,
@@ -520,6 +525,39 @@ impl ImpPlugin {
         problems
     }
 
+    /// The bundle moves a module into `chunks/`, so a URL beside the source points at nothing there.
+    /// A module that tree shaking dropped ships no code, so it has no problem.
+    fn asset_url_problems(&self, state: &State, shipped: &BTreeSet<String>) -> Vec<Problem> {
+        if !self.config.reject_unshipped {
+            return Vec::new();
+        }
+        state
+            .asset_urls
+            .iter()
+            .filter(|(module, _)| shipped.contains(module))
+            .filter_map(|(module, specifier)| {
+                let path = specifier.split(['?', '#']).next().unwrap_or(specifier);
+                let file = Path::new(module).parent()?.join(path);
+                if !file.is_file() {
+                    return None;
+                }
+                let location = self
+                    .import_location(module, specifier)
+                    .map(|(line, column)| format!(":{line}:{column}"))
+                    .unwrap_or_default();
+                Some(Problem {
+                    file: Some(format!("{}{location}", self.display_id(module))),
+                    text: unshipped_url_problem(
+                        &self.config.root,
+                        specifier,
+                        &file,
+                        self.config.public_path.is_some(),
+                    ),
+                })
+            })
+            .collect()
+    }
+
     fn display_id(&self, id: &str) -> String {
         if let Some(path) = id.strip_prefix(EMBEDDED_PREFIX) {
             return format!("imp:{path}");
@@ -658,7 +696,7 @@ impl ImpPlugin {
                         "\0imp-mock:{found}"
                     ))));
                 }
-                if self.config.reject_css && found.ends_with(".css") {
+                if self.config.reject_unshipped && found.ends_with(".css") {
                     return Err(self.record_import_error(
                         importer,
                         specifier,
@@ -672,7 +710,7 @@ impl ImpPlugin {
                 }
                 return Ok(Some(HookResolveIdOutput::from_id(found)));
             }
-            if self.config.reject_css && specifier.ends_with(".css") {
+            if self.config.reject_unshipped && specifier.ends_with(".css") {
                 return Err(self.record_import_error(
                     importer,
                     specifier,
@@ -695,7 +733,7 @@ impl ImpPlugin {
             }
             return Ok(None);
         }
-        if self.config.reject_css && specifier.ends_with(".css") {
+        if self.config.reject_unshipped && specifier.ends_with(".css") {
             return Err(self.record_import_error(
                 importer,
                 specifier,
@@ -850,7 +888,9 @@ impl ImpPlugin {
         let binary = BINARY_ASSET_EXTENSIONS.contains(&extension.as_str());
         let text_asset = TEXT_ASSET_EXTENSIONS.contains(&extension.as_str());
         if binary
-            || (self.config.assets == Assets::DataUrl && text_asset && !self.config.reject_css)
+            || (self.config.assets == Assets::DataUrl
+                && text_asset
+                && !self.config.reject_unshipped)
         {
             let bytes = std::fs::read(path)?;
             let code = match self.config.assets {
@@ -936,6 +976,31 @@ fn worker_import_problem(specifier: &str, chain: &[String]) -> String {
     )
 }
 
+fn unshipped_url_problem(root: &Path, specifier: &str, file: &Path, page: bool) -> String {
+    let file = crate::paths::canonical(file).unwrap_or_else(|_| file.to_path_buf());
+    let public = crate::config::public_directory(root);
+    let public = crate::paths::canonical(&public).unwrap_or(public);
+    let advice = match file.strip_prefix(&public) {
+        _ if !page => {
+            "a JS entry ships as one file, so put the content of the file in a module".to_string()
+        }
+        Ok(published) => served_from_public("load it", &crate::paths::posix(published)),
+        Err(_) => served_from_public(
+            "move the file to public/ and load it",
+            &crate::paths::file_name(&file),
+        ),
+    };
+    format!(
+        "new URL('{specifier}', import.meta.url) names a file that the build does not ship at that address, so it loads under imp start and is missing in the output - {advice}"
+    )
+}
+
+fn served_from_public(action: &str, address: &str) -> String {
+    format!(
+        "{action} with url('/{address}') from 'imp/router'; a Web Worker gets that address from the page with postMessage"
+    )
+}
+
 fn css_import_message(importer: &str, specifier: &str) -> String {
     format!(
         "{importer} imports '{specifier}' - a script cannot import CSS. A component carries its styles in its 'styles', and a page links a stylesheet from public/ with <link rel=\"stylesheet\">"
@@ -1010,7 +1075,14 @@ impl Plugin for ImpPlugin {
         }
         // The module of a Web Worker is an entry of its own, so its chunk loads by itself in the
         // worker. The literal becomes the built file, resolved like an asset in render_chunk.
-        let urls = crate::worker_url::find_worker_urls(args.code);
+        let found = crate::worker_url::find_module_urls(args.code);
+        let urls = found.workers;
+        self.state.lock().unwrap().0.asset_urls.extend(
+            found
+                .assets
+                .into_iter()
+                .map(|specifier| (args.id.to_string(), specifier)),
+        );
         if urls.is_empty() {
             return Ok(None);
         }
@@ -1115,7 +1187,7 @@ pub fn bundle(options: Options) -> Result<Bundle, BundleError> {
             appended: options.appended.clone(),
             embedded_aliases: options.embedded_aliases.clone(),
             flags: options.flags.clone(),
-            reject_css: options.reject_css,
+            reject_unshipped: options.reject_unshipped,
             assets: options.assets,
             legal_external: options.legal_comments == LegalComments::External,
             public_path: options.public_path.clone(),
@@ -1201,7 +1273,17 @@ pub fn bundle(options: Options) -> Result<Bundle, BundleError> {
             return Err(BundleError { problems });
         }
     };
-    let problems = checker.worker_import_problems(&state);
+    let shipped: BTreeSet<String> = output
+        .assets
+        .iter()
+        .filter_map(|item| match item {
+            Output::Chunk(chunk) => Some(chunk),
+            Output::Asset(_) => None,
+        })
+        .flat_map(|chunk| chunk.module_ids.iter().map(|id| id.to_string()))
+        .collect();
+    let mut problems = checker.worker_import_problems(&state);
+    problems.extend(checker.asset_url_problems(&state, &shipped));
     if !problems.is_empty() {
         return Err(BundleError { problems });
     }

@@ -1,5 +1,6 @@
 use crate::config::{dependencies, load_imp_config};
 use crate::dependency_manifest::{DEPENDENCY_MANIFEST_FILE, read_dependency_manifest};
+use crate::http_client::{DOWNLOAD_LIMIT, Fetched, get_once, post_json_once, with_retry};
 use crate::license_policy::package_id;
 use crate::logger;
 use crate::paths::{absolute, cwd, file_name, relative_posix};
@@ -10,49 +11,33 @@ use base64::Engine;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::time::Duration;
 
 const OSV_API: &str = "https://api.osv.dev/v1";
 const OSV_BATCH_SIZE: usize = 1000;
 const OSV_LINK: &str = "https://osv.dev/vulnerability/";
-const OSV_ATTEMPTS: u32 = 4;
-const OSV_FIRST_BACKOFF_MS: u64 = 1000;
-const OSV_LONGEST_WAIT_MS: u64 = 60000;
-const OSV_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub const AUDIT_VULNERABLE: i32 = 1;
 pub const AUDIT_INCOMPLETE: i32 = 2;
 pub const SBOM_FILE: &str = "sbom.cdx.json";
 const CYCLONEDX_VERSION: &str = "1.7";
 
-pub struct OsvAnswer {
-    pub status: u16,
-    pub body: Vec<u8>,
-    pub retry_after: Option<String>,
-}
-
 pub trait OsvTransport {
-    fn send(&self, url: &str, body: Option<&Value>) -> Result<OsvAnswer>;
+    fn send(&self, url: &str, body: Option<&Value>) -> Result<Fetched, ureq::Error>;
     fn sleep(&self, ms: u64);
 }
 
 struct Network;
 
 impl OsvTransport for Network {
-    fn send(&self, url: &str, body: Option<&Value>) -> Result<OsvAnswer> {
-        let fetched = match body {
-            Some(body) => crate::http_client::post_json(url, body, Some(OSV_TIMEOUT))?,
-            None => crate::http_client::get(url, &[], Some(OSV_TIMEOUT))?,
-        };
-        Ok(OsvAnswer {
-            status: fetched.status,
-            body: fetched.body,
-            retry_after: fetched.retry_after,
-        })
+    fn send(&self, url: &str, body: Option<&Value>) -> Result<Fetched, ureq::Error> {
+        match body {
+            Some(body) => post_json_once(url, body),
+            None => get_once(url, &[], &DOWNLOAD_LIMIT),
+        }
     }
 
     fn sleep(&self, ms: u64) {
-        std::thread::sleep(Duration::from_millis(ms));
+        crate::http_client::sleep(ms);
     }
 }
 
@@ -113,43 +98,17 @@ pub fn osv_query(entry: &Value) -> Value {
     json!({ "package": { "name": str_of(entry, "name"), "ecosystem": "npm" }, "version": str_of(entry, "version") })
 }
 
-fn is_retryable(status: u16) -> bool {
-    status == 429 || status >= 500
-}
-
-pub fn retry_delay(retry_after: Option<&str>, attempt: u32, now_millis: u128) -> u64 {
-    let header = retry_after.map(str::trim).unwrap_or("");
-    let requested: Option<i128> =
-        if !header.is_empty() && header.bytes().all(|byte| byte.is_ascii_digit()) {
-            header.parse::<i128>().ok().map(|seconds| seconds * 1000)
-        } else {
-            crate::time::parse_http_date(header).map(|at| at as i128 - now_millis as i128)
-        };
-    let delay = requested.unwrap_or((OSV_FIRST_BACKOFF_MS * 2u64.pow(attempt)) as i128);
-    delay.clamp(0, OSV_LONGEST_WAIT_MS as i128) as u64
-}
-
 pub fn osv_request(osv: &dyn OsvTransport, path: &str, body: Option<&Value>) -> Result<Value> {
     let url = format!("{OSV_API}{path}");
-    let mut attempt = 1;
-    loop {
-        let answer = osv.send(&url, body)?;
-        if (200..300).contains(&answer.status) {
-            return Ok(serde_json::from_slice(&answer.body)?);
-        }
-        if !is_retryable(answer.status) || attempt == OSV_ATTEMPTS {
-            bail!(
-                "the OSV database did not answer - {url} responded {}",
-                answer.status
-            );
-        }
-        osv.sleep(retry_delay(
-            answer.retry_after.as_deref(),
-            attempt - 1,
-            crate::time::now_millis(),
-        ));
-        attempt += 1;
+    let answer = with_retry(&url, || osv.send(&url, body), |ms| osv.sleep(ms))
+        .map_err(|error| anyhow!("the OSV database did not answer - {error}"))?;
+    if !answer.ok() {
+        bail!(
+            "the OSV database did not answer - {url} responded {}",
+            answer.status
+        );
     }
+    answer.json()
 }
 
 pub fn known_vulnerability_ids(

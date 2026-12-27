@@ -1220,6 +1220,74 @@ fn a_worker_that_imports_imp_stops_the_build() {
     );
 }
 
+#[test]
+fn a_file_beside_a_module_stops_the_build() {
+    let dir = TempDir::new();
+    write(
+        &dir.join("index.html"),
+        "<!doctype html><html><head><title>assets</title></head><body><script type=\"module\" src=\"/src/main.js\"></script></body></html>",
+    );
+    write(
+        &dir.join("src/main.js"),
+        "import { used } from './used.js'\n\nused()\nnew Worker(new URL('./work.js', import.meta.url), { type: 'module' })\nfetch(new URL('../public/logo.svg', import.meta.url))\nfetch(new URL('./missing.png', import.meta.url))\n",
+    );
+    write(
+        &dir.join("src/used.js"),
+        "export const used = () => console.log('used')\nexport { dropped } from './dropped.js'\n",
+    );
+    write(
+        &dir.join("src/dropped.js"),
+        "export const dropped = () => fetch(new URL('./sheet.png', import.meta.url))\n",
+    );
+    write(
+        &dir.join("src/work.js"),
+        "fetch(new URL('./sheet.png', import.meta.url))\n",
+    );
+    write(&dir.join("src/sheet.png"), "png");
+    write(&dir.join("public/logo.svg"), "<svg/>\n");
+    write(&dir.join("imp.json"), "{}\n");
+    let result = run_imp(&["build"], &dir.path);
+    check(result.code != 0, "a file beside a module fails the build");
+    for expected in [
+        "src/work.js:1:14: ERROR: new URL('./sheet.png', import.meta.url) names a file that the build does not ship",
+        "move the file to public/ and load it with url('/sheet.png')",
+        "src/main.js:5:14: ERROR: new URL('../public/logo.svg', import.meta.url)",
+        "- load it with url('/logo.svg')",
+    ] {
+        check(
+            result.stderr.contains(expected),
+            format!("the message has {expected:?}:\n{}", result.stderr),
+        );
+    }
+    for unexpected in ["missing.png", "src/dropped.js", "'./work.js'"] {
+        check(
+            !result.stderr.contains(unexpected),
+            format!("the message has no {unexpected:?}:\n{}", result.stderr),
+        );
+    }
+    check(
+        !dir.join("dist").exists(),
+        "a failed build writes no output",
+    );
+    write(&dir.join("src/work.js"), "self.onmessage = () => {}\n");
+    write(&dir.join("src/main.js"), "import './work.js'\n");
+    let result = run_imp(&["build"], &dir.path);
+    check(
+        result.code == 0,
+        format!("the repaired build failed:\n{}", result.stderr),
+    );
+    write(&dir.join("src/work.skill.md"), "# work - a component\n");
+    write(
+        &dir.join("src/work.js"),
+        "export const sheet = new URL('./sheet.png', import.meta.url)\n",
+    );
+    let result = run_imp(&["build", "src/work.js", "--output", "out"], &dir.path);
+    check(
+        result.code != 0 && result.stderr.contains("a JS entry ships as one file"),
+        format!("a JS entry has advice of its own:\n{}", result.stderr),
+    );
+}
+
 const STRICT_POLICY: &str = "script-src 'self'; style-src 'self'";
 
 #[test]

@@ -216,7 +216,7 @@ fn download_browser(build: Build) -> Result<PathBuf> {
         "downloading Chrome {CHROME_VERSION} for browser tests (one-time, cached in {})...",
         parent.display()
     ));
-    let response = get(&url, &[], None)?;
+    let response = get(&url, &[])?;
     if !response.ok() {
         bail!("browser download failed: {} {url}", response.status);
     }

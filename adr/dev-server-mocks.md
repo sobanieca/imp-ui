@@ -67,6 +67,16 @@ nested folder. So you split the routes across files, in the way that the app is 
   `555-01xx` range, so a value never reaches a real person. The name says what the data is, not
   where it is used, because a test and a preview need it too. `imp/fake` is a tooling module like
   `imp/test`, so `imp build` refuses it in an app.
+- **An entry with `socket` answers a WebSocket.** `{ route, socket: { open, message, close } }`
+  replaces the backend of a live connection. A service worker does not see a WebSocket, so the page
+  connects to the dev server itself, and the thread of the mocks runs the handlers. `message` and
+  `close` have the arguments of `webSocketMessage` and `webSocketClose` of a Durable Object, because
+  that is the backend that these mocks most often stand for. So the rules of an app can move from a
+  mock to an object. A mock carries text only. The dev server refuses a handshake whose `Origin` is
+  not its own, because every website can open a WebSocket to `localhost`. A new load of the mocks
+  closes the sockets with `1012`, so a page never talks to code that an edit replaced. The frames are
+  in `cli/src/websocket.rs`, which the connection to Chrome uses too, so there is no new crate. Each
+  socket uses two threads of the dev server, which is fine for the few pages of a developer.
 - **An unmatched request goes to the network.** So an API that is half mocked is the normal case,
   and not a case that somebody configures. To mock one endpoint never takes the rest of the app
   offline.

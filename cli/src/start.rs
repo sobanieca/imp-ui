@@ -20,6 +20,7 @@ use crate::service_worker::{
 use crate::specifiers::IMP_MODULES;
 use anyhow::Result;
 use serde_json::{Map, Value, json};
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::net::{IpAddr, TcpListener};
 use std::path::{Component, Path, PathBuf};
@@ -674,6 +675,17 @@ fn has_extension(path: &str) -> bool {
         .is_some_and(|name| name.rfind('.').is_some_and(|index| index > 0))
 }
 
+/// A file that the build compiles into the bundle, or that a page of its own needs. The browser also
+/// asks for the source map of a vendored module when the developer tools are open.
+fn is_source_file(path: &str) -> bool {
+    let extension = crate::paths::extension(Path::new(path));
+    path.ends_with('/')
+        || matches!(
+            extension.as_str(),
+            "js" | "mjs" | "cjs" | "json" | "html" | "map"
+        )
+}
+
 fn is_client_route_request(request: &Request) -> bool {
     request.method == "GET"
         && !has_extension(&request.path)
@@ -687,6 +699,7 @@ pub struct Handler {
     pub recent_log: Option<DevLog>,
     pub hostnames: Vec<String>,
     icons: OnceLock<Result<Vec<Icon>, String>>,
+    unshipped: Mutex<BTreeSet<String>>,
 }
 
 impl Handler {
@@ -698,6 +711,7 @@ impl Handler {
             recent_log: None,
             hostnames: Vec::new(),
             icons: OnceLock::new(),
+            unshipped: Mutex::default(),
         }
     }
 
@@ -717,7 +731,20 @@ impl Handler {
         if from_public.status != 404 {
             return from_public;
         }
-        serve_from_dir(&self.app.root, path, Some(&self.app.head_injection))
+        let response = serve_from_dir(&self.app.root, path, Some(&self.app.head_injection));
+        if response.status == 200 && !is_source_file(path) {
+            self.warn_unshipped(path);
+        }
+        response
+    }
+
+    fn warn_unshipped(&self, path: &str) {
+        if self.unshipped.lock().unwrap().insert(path.to_string()) {
+            let file = crate::http_server::percent_decode(path.trim_start_matches('/'));
+            logger::warn(&format!(
+                "{file} is not in public/ - imp start serves it, and 'imp build' does not copy it; move it to public/ if the app loads it"
+            ));
+        }
     }
 
     fn is_loaded_file(&self, entry: &Value, host: &str) -> bool {
@@ -744,6 +771,29 @@ impl Handler {
             && [&self.app.public_dir, &self.app.root]
                 .iter()
                 .any(|dir| resolve_within_root(dir, path).is_some_and(|(_, file)| file.is_file()))
+    }
+
+    fn open_socket(&self, request: &Request) -> Response {
+        if !is_own_page_request(request) {
+            return Response::text(
+                403,
+                "forbidden - the dev server opens a WebSocket only for its own pages",
+            );
+        }
+        if !crate::websocket::is_supported(request) {
+            return Response::text(400, "the WebSocket handshake is not of version 13");
+        }
+        self.app
+            .mocks
+            .as_ref()
+            .and_then(|mocks| mocks.open_socket(request))
+            .unwrap_or_else(|| {
+                logger::warn(&format!(
+                    "no mock takes the WebSocket {0} - the mocks need an entry {{ route: 'GET {0}', socket }}",
+                    request.path
+                ));
+                not_found(&request.path)
+            })
     }
 
     fn serve_worker(&self) -> Response {
@@ -830,6 +880,9 @@ impl Handler {
             && request.method == "POST"
         {
             return mocks.answer(&request.body);
+        }
+        if crate::websocket::is_upgrade(&request) {
+            return self.open_socket(&request);
         }
         if let Some(rest) = path.strip_prefix("/@imp/") {
             return serve_library(rest);

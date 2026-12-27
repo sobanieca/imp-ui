@@ -23,6 +23,7 @@ WRITING AN APP
   custom-components    the theme, direction, wording and accessibility rules a component of yours must follow
   state                named reactive state shared down the tree and bound straight to the DOM
   http                 the configured HTTP client a component owns, with retries and request state
+  socket               a WebSocket a component owns, with reconnects and a heartbeat
   routing              one application map drives the routes, the nav of the shell and the trail
   std                  the built-in component library: text, layout, forms, navigation and empty states
   accessibility        what the standard components guarantee, what the app owes, and the three checks

@@ -115,7 +115,6 @@ impl Npm {
                 "accept",
                 "application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8",
             )],
-            None,
         )
         .map_err(|error| (PackageError::Status(0), error.to_string()))?;
         if response.status == 404 {
@@ -229,7 +228,7 @@ impl Npm {
             .and_then(Value::as_str)
             .ok_or_else(|| anyhow!("npm:{name}@{version} has no tarball in the registry"))?;
         eprintln!("Download {tarball_url}");
-        let response = get(tarball_url, &[], None)?;
+        let response = get(tarball_url, &[])?;
         if !response.ok() {
             bail!(
                 "could not download {name}@{version} - {tarball_url} responded {}",

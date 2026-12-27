@@ -11,6 +11,7 @@ configure. Never import imp by a relative path, by a URL, or with a version.
 | `imp/state`          | `initState`, `useState`, `computed`                                                                            |
 | `imp/router`         | `router`, `area`, `redirect`, `wait`, `navigate`, `safeNext`, `beforeLeave`, `useRoute`, `url`, `screenRegion` |
 | `imp/http`           | `initHttpClient`, `useHttpClient`, `createHttpClient`, `HttpError`                                             |
+| `imp/socket`         | `openSocket`                                                                                                   |
 | `imp/theme`          | `theme`, `appliedTheme`, `applyTheme`, `colorSchemeOf`                                                         |
 | `imp/i18n`           | `t`, `lang`, `dir`, `missingMessages`, `defaultMessages`                                                       |
 | `imp/log`            | `logger`, `createLogger`, `setLogLevel`, `logLevel`                                                            |
@@ -37,7 +38,7 @@ import { initState } from 'imp/state'
 
 Each specifier is one subject, and each subject has a manual. Read [rendering](rendering.md) for
 `imp/html`, [components](components.md) for `component`, [state](state.md) for `imp/state`,
-[routing](routing.md) for `imp/router`, [http](http.md) for `imp/http`, [theming](theming.md) for
+[routing](routing.md) for `imp/router`, [http](http.md) for `imp/http`, [socket](socket.md) for `imp/socket`, [theming](theming.md) for
 `imp/theme`, [i18n](i18n.md) for `imp/i18n`, [logging](logging.md) for `imp/log`, [std](std.md) for
 `imp/std`, [icons](icons.md) for `imp/icons`, [service-worker](service-worker.md) for
 `imp/service-worker`, [analytics](analytics.md) for `imp/analytics` and `imp/analytics/aly`,

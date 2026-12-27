@@ -16,6 +16,7 @@ The library is split by subject, so an import line shows which part of imp a fil
 | `imp/i18n`           | `t`, `lang`, `dir`, `missingMessages`, `defaultMessages`                                                       | [Translations](i18n.md)                  |
 | `imp/log`            | `logger`, `createLogger`, `setLogLevel`, `logLevel`                                                            | [Logging](logging.md)                    |
 | `imp/http`           | `initHttpClient`, `useHttpClient`, `createHttpClient`, `HttpError`                                             | [HTTP](http.md)                          |
+| `imp/socket`         | `openSocket`                                                                                                   | [WebSocket](socket.md)                   |
 | `imp/icons`          | `luHouse`, `luUser`, `luStar`, ... from the Lucide icon set                                                    | [Standard components](std-components.md) |
 | `imp/service-worker` | `startDevMode`, `precacheBuild`, for a service worker of your own                                              | [CLI](cli.md#your-own-service-worker)    |
 | `imp/analytics`      | `onAnalytics`, `batch`, `zone`, `track`                                                                        | [Analytics](analytics.md)                |

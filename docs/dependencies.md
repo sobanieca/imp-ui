@@ -341,8 +341,8 @@ The exit code tells a CI step what happened:
 
 The audit does not complete when a declared dependency has no manifest, because imp has no record of
 what that bundle contains. Run `imp install` to write the manifest. The audit also does not complete
-when the OSV database does not answer. imp tries a request again when OSV is busy or has a server
-error. It waits as long as OSV asks, and it stops after four attempts.
+when the OSV database does not answer. imp tries a request again when the connection drops, or when
+OSV is busy or has a server error. It waits as long as OSV asks, and it stops after four attempts.
 
 When `imp.json` declares no dependencies, `imp audit` says so and exits with code 0. Your app then
 vendors no package, so there is nothing to check.

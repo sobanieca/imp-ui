@@ -4,7 +4,7 @@ use crate::config::{
     ConfigChange, Insertion, find_config_file, try_parse_config, update_config_file,
 };
 use crate::file_size::format_size;
-use crate::http_client::{Fetched, get, sha256_hex};
+use crate::http_client::{Fetched, Limit, get, get_once, sha256_hex};
 use crate::specifiers::EXACT_VERSION;
 use crate::version::{VERSION, is_newer};
 use anyhow::{Result, anyhow, bail};
@@ -49,7 +49,10 @@ pub struct Releases<'a> {
 }
 
 fn network_get(url: &str, headers: &[(&str, &str)], timeout: Option<Duration>) -> Result<Fetched> {
-    get(url, headers, timeout)
+    match timeout {
+        Some(timeout) => Ok(get_once(url, headers, &Limit::Total(timeout))?),
+        None => get(url, headers),
+    }
 }
 
 fn system() -> Result<Releases<'static>> {
@@ -113,9 +116,8 @@ impl Releases<'_> {
     }
 
     fn fetch_expected_checksum(&self, url: &str, version: &str) -> Result<String> {
-        let response = (self.fetch)(&format!("{url}.sha256"), &[], None).map_err(|error| {
-            anyhow!("imp {version} checksum could not be fetched from {url}.sha256 - {error}")
-        })?;
+        let response = (self.fetch)(&format!("{url}.sha256"), &[], None)
+            .map_err(|error| anyhow!("imp {version} checksum could not be fetched - {error}"))?;
         if !response.ok() {
             bail!(
                 "imp {version} checksum could not be fetched - {url}.sha256 responded {}",
@@ -132,9 +134,8 @@ impl Releases<'_> {
 
     fn download_version(&self, version: &str) -> Result<PathBuf> {
         let url = release_asset_url(version)?;
-        let response = (self.fetch)(&url, &[], None).map_err(|error| {
-            anyhow!("imp {version} could not be downloaded from {url} - {error}")
-        })?;
+        let response = (self.fetch)(&url, &[], None)
+            .map_err(|error| anyhow!("imp {version} could not be downloaded - {error}"))?;
         if !response.ok() {
             bail!(
                 "imp {version} could not be downloaded - {url} responded {}",

@@ -51,8 +51,9 @@ server, offline. The imp plugin resolves a specifier before the bundler does:
   rewrites the literal to that file, like an imported asset. A module worker imports the chunks that
   it shares with the page. The hash of the page chunk follows the hash of the worker chunk, because
   the name of the worker is part of its code. The dead-code check of `imp lint` follows the same
-  shape, see `project-wide-dead-code.md`. Any other shape is left alone: imp does not guess a
-  computed URL. A worker does not see the import map of the page, so under `imp start` a bare
+  shape, see `project-wide-dead-code.md`. imp does not guess a computed URL. The same URL outside a
+  worker names a file that does not ship, and it stops the build, see
+  `public-folder-static-assets.md`. A worker does not see the import map of the page, so under `imp start` a bare
   specifier (`imp`, a dependency alias) fails in worker code, while the build resolves it. The build
   records every import that it resolves, walks the graph from each worker module, and stops on a
   bare specifier. The message names the file and the chain from the worker. So what works in the

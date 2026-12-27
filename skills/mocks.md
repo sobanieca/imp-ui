@@ -29,8 +29,8 @@ export const mocks = [
 ]
 ```
 
-Every `*.mock.js` file under the folder exports a `mocks` array of `{ match, handler, delay? }` or
-`{ route, handler, delay? }`. imp also reads a nested folder.
+Every `*.mock.js` file under the folder exports a `mocks` array of `{ match, handler, delay? }`,
+`{ route, handler, delay? }` or `{ route, socket }`. imp also reads a nested folder.
 
 | Key                | Gets                                          | Returns                                                    |
 | ------------------ | --------------------------------------------- | ---------------------------------------------------------- |
@@ -61,6 +61,44 @@ export const mocks = [
 A `route` matches the whole path, with or without a trailing `/`, and ignores the query. Each
 `:name` matches one segment, and imp decodes it into `request.params.name`. Do not write your own
 router of regular expressions for a mock API.
+
+## Sockets
+
+An entry with `socket` answers a WebSocket, for [`openSocket`](socket.md) or any other client:
+
+```js
+// mocks/rooms.mock.js
+const people = new Set()
+
+export const mocks = [
+  {
+    route: 'GET /api/rooms/:id/live',
+    socket: {
+      open(socket, request) {
+        people.add(socket)
+        socket.send(JSON.stringify({ text: `room ${request.params.id}` }))
+      },
+      message(socket, text) {
+        if (text === 'ping') return socket.send('pong')
+        for (const other of people) other.send(text)
+      },
+      close(socket, code, reason) {
+        people.delete(socket)
+      },
+    },
+  },
+]
+```
+
+- Each handler is optional, the `route` must be a `GET`, and `request` has `params` and `query`.
+- `socket` is the same object in every handler, so use it as a key of a `Set` or a `Map`.
+- `socket.send(text)` takes a string. Use `JSON.stringify`. There are no binary messages.
+- `close` runs once, whichever side ended the connection.
+- A timer can send a message at any time. There is no `setInterval`: let a `setTimeout` start the
+  next one.
+- An edit to a mock file closes the sockets with `1012`, and `openSocket` connects again. An error in
+  a handler closes that socket with `1011`.
+- A path that no socket entry takes answers `404`, with a warning in the terminal.
 
 ## Generated data - `imp/fake`
 

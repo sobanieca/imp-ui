@@ -40,6 +40,8 @@ import mitt from 'mitt'
 - **A failed `imp install` changes nothing.** With no argument, imp checks every package before it
   writes. It stages the new folders in `.imp/`, then swaps them in and updates `imp.json`. A failure
   at any step restores every folder and `imp.json`. Fix the cause and run it again.
+- **imp already retries a download.** It makes four attempts after a dropped connection, a 429, a
+  5xx, or 30 seconds with no data. Do not wrap `imp install` in a retry loop.
 - **A pin is always exact.** Write `npm:mitt@3.0.1`. Never write `^3.0.1`, `3` or a bare `npm:mitt`.
   There is no lock file. The pin and the committed bundle give the reproducibility.
 - **`imp` is reserved.** It always means the imp library of [imports](imports.md). You can never

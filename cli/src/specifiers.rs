@@ -58,6 +58,7 @@ pub const IMP_MODULES: &[(&str, &str)] = &[
     ("imp/i18n", "api/i18n.js"),
     ("imp/log", "api/log.js"),
     ("imp/http", "api/http.js"),
+    ("imp/socket", "api/socket.js"),
     ("imp/icons", "api/icons.js"),
     ("imp/service-worker", "api/service-worker.js"),
     ("imp/analytics", "api/analytics.js"),

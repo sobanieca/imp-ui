@@ -94,5 +94,6 @@ pub mod version_manager;
 #[path = "video-mp4.rs"]
 pub mod video_mp4;
 pub mod walk;
+pub mod websocket;
 #[path = "worker-url.rs"]
 pub mod worker_url;

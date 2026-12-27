@@ -374,7 +374,7 @@ pub fn build(options: BuildOptions) -> Result<()> {
     bundle_options.imp = ImpLibrary::Bundled;
     bundle_options.external_imp = imp_provided_by_host;
     bundle_options.flags = Some(flags.clone());
-    bundle_options.reject_css = true;
+    bundle_options.reject_unshipped = true;
     bundle_options.minify = true;
     bundle_options.split = true;
     bundle_options.assets = Assets::Files;
@@ -438,7 +438,7 @@ pub fn build(options: BuildOptions) -> Result<()> {
         worker_options.dependencies = dependencies.clone();
         worker_options.imp = ImpLibrary::Bundled;
         worker_options.flags = Some(flags.clone());
-        worker_options.reject_css = true;
+        worker_options.reject_unshipped = true;
         worker_options.minify = true;
         worker_options.format = Format::Iife;
         worker_options.assets = Assets::Files;

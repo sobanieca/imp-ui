@@ -443,6 +443,11 @@ project behind that folder, so your module sources load as written during develo
 a directory redirects to the URL with a trailing slash, and serves the `index.html` inside the
 directory. imp rejects a path outside the served directory.
 
+The build copies only `public/`. So `imp start` prints a warning, once for each file, when it serves
+an asset from another folder, such as an image beside your modules. That file is missing in the built
+site until you move it to `public/`. A script, an HTML page, a JSON file and a source map give no
+warning.
+
 These internal endpoints are reserved, and they are not part of your app: `/@imp/events` is the
 reload stream, `/@imp/log` is the telemetry sink, which the widget below also reads back,
 `/@imp/review` is the review sink, described next, `/@imp/sw.js` is the dev service worker, and
@@ -715,6 +720,51 @@ Each call gives a new random value. The values are safe to show: an email uses t
 `fake.hash` for a real secret. A test and a preview can import `imp/fake` too, for example to fill a
 list with people. `imp build` refuses it in an app.
 
+#### Socket mocks
+
+An entry with `socket` in place of `handler` answers a WebSocket. Use it with
+[`openSocket`](socket.md), or with any other WebSocket client:
+
+```js
+// mocks/rooms.mock.js
+const people = new Set()
+
+export const mocks = [
+  {
+    route: 'GET /api/rooms/:id/live',
+    socket: {
+      open(socket, request) {
+        people.add(socket)
+        socket.send(JSON.stringify({ text: `room ${request.params.id}` }))
+      },
+      message(socket, text) {
+        if (text === 'ping') return socket.send('pong')
+        for (const other of people) other.send(text)
+      },
+      close(socket, code, reason) {
+        people.delete(socket)
+      },
+    },
+  },
+]
+```
+
+- **`open(socket, request)`** runs when a page connects. `request` is the same object that a
+  `handler` receives, with `params` and `query`.
+- **`message(socket, text)`** gets each message as text.
+- **`close(socket, code, reason)`** runs once when the connection ends, whichever side ended it. The
+  code is `1006` when the page went away without a close.
+- **`socket.send(text)`** sends text, and **`socket.close(code, reason)`** ends the connection. The
+  `socket` is the same object in all three handlers, so it can be the key of a `Map`.
+
+Each handler is optional. The `route` must be a `GET`. A timer works, so a mock can send a message
+that no page asked for. There is no `setInterval`, so let a `setTimeout` start the next one. Mocks
+carry text only, with no binary messages and no subprotocols.
+
+The dev server opens a socket only for its own pages. It answers `404` when no entry takes the path,
+and says so in the terminal. An edit to a mock file closes the sockets with the code `1012`, and
+`openSocket` connects again to the new mocks. An error in a handler closes that socket with `1011`.
+
 #### Turning mocks on and off
 
 A project usually has both kinds of day: one against the fixtures, and one against the running
@@ -759,7 +809,7 @@ then loads the mocks again, so their state starts again from the files. An edit 
 imp loads the mocks is not lost. imp loads them one more time. imp reports a file that it cannot
 build, with its line, in the terminal, and the rest of the app continues to run.
 
-Mocking works through a service worker that `imp start` registers for you. So it covers _every_
+Mocking of a request works through a service worker that `imp start` registers for you. So it covers _every_
 request that the page makes: `fetch`, `XMLHttpRequest` and a third-party SDK, not only the requests
 that imp issues. The worker sends each request to the `imp start` process, and your mock code runs
 there. The browser can stop an idle service worker at any time and start it again from nothing. So
@@ -854,6 +904,10 @@ the module scripts of the page. It bundles each one into minified, self-containe
   the import map of the page. So a worker module imports only relative modules, not `imp` or a
   dependency alias. `imp build` stops when a module that a worker reaches has such an import, and
   names the file and the chain of imports from the worker.
+- **A file beside a module does not ship.** `new URL('./sheet.png', import.meta.url)` loads under
+  `imp start`, but the build puts the module into `chunks/`, without that file. So `imp build` stops
+  and names the line. Move the file to `public/`, and load it with `url('/sheet.png')` from
+  `imp/router`. A worker cannot import `imp`, so the page sends it the address with `postMessage`.
 - **You ship only the imp that you use.** imp drops unused code from the bundle. That applies to imp
   itself as much as to your own modules. A page that never touches state, theming, translations or
   the router carries none of them. An import of one standard component does not bring the other
@@ -1278,6 +1332,10 @@ Such a package is an **imp component**. It must ship `imp-skill.md` next to its 
 Before it writes, `imp install` checks each npm package against the hash that the npm registry signs
 for it. It then puts every package in place, or none of them. `imp audit` checks the vendored
 packages for known vulnerabilities.
+
+A dropped connection does not stop the install. imp tries each download again when the connection
+drops, when the registry is busy, or when no data arrives for 30 seconds. It stops after four
+attempts, and the error names the URL. A large package on a slow connection has no time limit.
 
 **[Managing dependencies](dependencies.md)** gives the full story: how to pin a version, how to
 update, aliases, a subpath, what imp prints, and why you commit the vendored folder.

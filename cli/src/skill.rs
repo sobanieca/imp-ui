@@ -92,6 +92,12 @@ pub const SKILLS: &[Skill] = &[
         summary: "the configured HTTP client a component owns, with retries and request state",
     },
     Skill {
+        name: "socket",
+        group: "app",
+        aliases: &["imp/socket", "websocket", "sockets", "durable-objects"],
+        summary: "a WebSocket a component owns, with reconnects and a heartbeat",
+    },
+    Skill {
         name: "routing",
         group: "app",
         aliases: &[

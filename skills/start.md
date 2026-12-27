@@ -69,6 +69,9 @@ as in the built site. imp serves the rest of the project behind it, so a module 
 written. Keep the entry HTML at the project root. imp ignores a `public/index.html` and prints a
 warning. See [build](build.md).
 
+**`<file> is not in public/` in the terminal is a bug that you must fix.** imp serves that asset now,
+but `imp build` does not copy it. Move the file to `public/`, and load it from the site root.
+
 The same run can answer a request from a `*.mock.js` file instead of the network. `--mock` and
 `--no-mock` override the `mocks` block in `imp.json` for one run. When the mocks are on, the server
 prints `[INFO] mocks - N file(s) from mocks/ answering requests`. See [mocks](mocks.md).

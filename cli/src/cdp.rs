@@ -1,7 +1,8 @@
+use crate::websocket::{self, Incoming, Masking, Outgoing};
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, channel};
@@ -10,12 +11,6 @@ use std::time::Duration;
 
 const HANDSHAKE_KEY: &str = "aW1wIHRlc3QgcnVubmVyIQ==";
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
-const MASK: [u8; 4] = [0; 4];
-const OPCODE_CONTINUATION: u8 = 0x0;
-const OPCODE_TEXT: u8 = 0x1;
-const OPCODE_CLOSE: u8 = 0x8;
-const OPCODE_PING: u8 = 0x9;
-const OPCODE_PONG: u8 = 0xA;
 
 type Pending = Arc<Mutex<HashMap<u64, Sender<Value>>>>;
 
@@ -27,62 +22,8 @@ pub struct Cdp {
     closed: Arc<AtomicBool>,
 }
 
-fn write_frame(stream: &Mutex<TcpStream>, opcode: u8, payload: &[u8]) -> Result<()> {
-    let mut frame = vec![0x80 | opcode];
-    match payload.len() {
-        length if length < 126 => frame.push(0x80 | length as u8),
-        length if length <= usize::from(u16::MAX) => {
-            frame.push(0x80 | 126);
-            frame.extend((length as u16).to_be_bytes());
-        }
-        length => {
-            frame.push(0x80 | 127);
-            frame.extend((length as u64).to_be_bytes());
-        }
-    }
-    frame.extend(MASK);
-    frame.extend(payload);
-    stream.lock().unwrap().write_all(&frame)?;
-    Ok(())
-}
-
-fn read_frame(reader: &mut impl Read) -> Result<(bool, u8, Vec<u8>)> {
-    let mut head = [0u8; 2];
-    reader.read_exact(&mut head)?;
-    let length = match head[1] & 0x7F {
-        126 => {
-            let mut bytes = [0u8; 2];
-            reader.read_exact(&mut bytes)?;
-            u64::from(u16::from_be_bytes(bytes))
-        }
-        127 => {
-            let mut bytes = [0u8; 8];
-            reader.read_exact(&mut bytes)?;
-            u64::from_be_bytes(bytes)
-        }
-        short => u64::from(short),
-    };
-    let mut payload = vec![0u8; usize::try_from(length)?];
-    reader.read_exact(&mut payload)?;
-    Ok((head[0] & 0x80 != 0, head[0] & 0x0F, payload))
-}
-
-fn read_message(reader: &mut impl Read, writer: &Mutex<TcpStream>) -> Result<Option<Value>> {
-    let mut message = Vec::new();
-    loop {
-        let (last, opcode, payload) = read_frame(reader)?;
-        match opcode {
-            OPCODE_CLOSE => return Ok(None),
-            OPCODE_PING => write_frame(writer, OPCODE_PONG, &payload)?,
-            OPCODE_TEXT | OPCODE_CONTINUATION => {
-                message.extend(payload);
-                if last {
-                    return Ok(Some(serde_json::from_slice(&message)?));
-                }
-            }
-            _ => {}
-        }
-    }
+fn send(stream: &Mutex<TcpStream>, message: &Outgoing) -> std::io::Result<()> {
+    websocket::write_message(&mut *stream.lock().unwrap(), message, &Masking::Client)
 }
 
 fn open_socket(endpoint: &str) -> Result<(TcpStream, BufReader<TcpStream>)> {
@@ -141,7 +82,14 @@ impl Cdp {
             closed.clone(),
         );
         std::thread::spawn(move || {
-            while let Ok(Some(message)) = read_message(&mut reader, &reader_writer) {
+            while let Ok(Incoming::Text(text)) =
+                websocket::read_message(&mut reader, usize::MAX, |pong| {
+                    let _ = send(&reader_writer, &pong);
+                })
+            {
+                let Ok(message) = serde_json::from_str(&text) else {
+                    break;
+                };
                 dispatch(message, &reader_pending, &reader_crashed);
             }
             reader_closed.store(true, Ordering::Relaxed);
@@ -174,7 +122,7 @@ impl Cdp {
             self.pending.lock().unwrap().remove(&id);
             bail!("the browser closed the DevTools connection");
         }
-        write_frame(&self.writer, OPCODE_TEXT, message.to_string().as_bytes())?;
+        send(&self.writer, &Outgoing::Text(message.to_string()))?;
         let answer = replies
             .recv_timeout(REPLY_TIMEOUT)
             .map_err(|_| anyhow!("the browser did not answer {method}"))?;

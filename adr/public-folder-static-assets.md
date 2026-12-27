@@ -69,8 +69,15 @@ root-absolute URL with the base in front is correct from any route.
   answer to the question of what ships, and a person can inspect it. The build also cannot publish a
   project file because somebody forgot to exclude it.
 - **Development is more permissive than the build**, because imp still serves the project root for a
-  module source. So an asset at the root loads under `imp start`, and it is absent from the built
-  site. The listing per file that `imp build` prints shows exactly what shipped.
+  module source. So an asset outside `public/` loads under `imp start`, and it is absent from the
+  built site. Two checks report it. `imp build` stops on `new URL('./file', import.meta.url)`, when
+  the file exists and the module ships, because the address has no file in the output. A worker URL
+  is not such a case, see `production-bundling.md`. `imp start` prints one warning for each asset
+  that it serves from another folder. That also covers a plain path, a computed address and a
+  stylesheet, which the build cannot see. A script, an HTML page, a JSON file and a source map give
+  no warning, because they can be part of a bundle or of the developer tools.
+- **The build does not copy a file that a module names.** Then a second folder would ship, and the
+  one explicit answer to the question of what ships would be gone.
 - **An asset that a stylesheet references must use a URL relative to the stylesheet.** Such a URL
   resolves against the location of the stylesheet, and it stays correct under any base path. The
   build rewrites an HTML attribute, and not CSS.

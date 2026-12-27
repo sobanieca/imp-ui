@@ -287,8 +287,10 @@ attribute.
 - **Deploy `LICENSES.txt` with the rest of the output.** The licenses that produce the file forbid
   you to leave it out. It is not a build artifact that you can remove.
 - **A static asset belongs in `public/`.** imp does not copy a stylesheet or an image that sits next
-  to your sources, and it returns 404 in production, although `imp start` serves it. The dev server
-  serves the whole project. The build ships `public/` and the bundles.
+  to your sources, although `imp start` serves it with a warning. The build ships `public/` and the
+  bundles. `imp build` stops on `new URL('./sheet.png', import.meta.url)` of a file beside a module,
+  because that address returns 404 in production. Move the file to `public/`, and load it with
+  `url('/sheet.png')` from `imp/router`. For a worker, send that address with `postMessage`.
 - **imp writes no source map, and no option turns one on.** A production stack trace points into
   minified code. Handle errors in the app instead: an `error` boundary around each subtree that can
   fail, a `catch` on async work outside a mount, and a sink that forwards the `error` records of

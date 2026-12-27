@@ -64,9 +64,13 @@ pub fn percent_decode(text: &str) -> String {
 
 pub type StreamWriter = Box<dyn FnOnce(&mut dyn Write) + Send>;
 
+/// Takes the connection over after the head of the response.
+pub type Upgrade = Box<dyn FnOnce(BufReader<TcpStream>, TcpStream) + Send>;
+
 pub enum Body {
     Bytes(Vec<u8>),
     Stream(StreamWriter),
+    Upgrade(Upgrade),
 }
 
 pub struct Response {
@@ -116,6 +120,14 @@ impl Response {
         }
     }
 
+    pub fn upgrade(run: Upgrade) -> Response {
+        Response {
+            status: 101,
+            headers: Vec::new(),
+            body: Body::Upgrade(run),
+        }
+    }
+
     pub fn header(mut self, name: &str, value: &str) -> Response {
         self.headers
             .retain(|(key, _)| !key.eq_ignore_ascii_case(name));
@@ -133,6 +145,7 @@ impl Response {
 
 fn status_text(status: u16) -> &'static str {
     match status {
+        101 => "Switching Protocols",
         200 => "OK",
         204 => "No Content",
         206 => "Partial Content",
@@ -214,12 +227,19 @@ fn read_request(
     })
 }
 
+/// What happens on a connection after a response.
+enum Next {
+    Request,
+    End,
+    Upgrade(Upgrade),
+}
+
 fn write_response(
     stream: &mut TcpStream,
     response: Response,
     keep_alive: bool,
     head_only: bool,
-) -> std::io::Result<bool> {
+) -> std::io::Result<Next> {
     let mut head = format!(
         "HTTP/1.1 {} {}\r\ncache-control: no-store\r\n",
         response.status,
@@ -241,14 +261,20 @@ fn write_response(
                 stream.write_all(&bytes)?;
             }
             stream.flush()?;
-            Ok(keep_alive)
+            Ok(if keep_alive { Next::Request } else { Next::End })
         }
         Body::Stream(writer) => {
             head.push_str("connection: close\r\n\r\n");
             stream.write_all(head.as_bytes())?;
             stream.flush()?;
             writer(stream);
-            Ok(false)
+            Ok(Next::End)
+        }
+        Body::Upgrade(run) => {
+            head.push_str("\r\n");
+            stream.write_all(head.as_bytes())?;
+            stream.flush()?;
+            Ok(Next::Upgrade(run))
         }
     }
 }
@@ -272,7 +298,8 @@ fn handle_connection(stream: TcpStream, handler: Handler) {
         let head_only = request.method == "HEAD";
         let response = handler(request);
         match write_response(&mut writer, response, keep_alive, head_only) {
-            Ok(true) => continue,
+            Ok(Next::Request) => continue,
+            Ok(Next::Upgrade(run)) => return run(reader, writer),
             _ => break,
         }
     }

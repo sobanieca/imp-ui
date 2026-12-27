@@ -1,10 +1,11 @@
 mod support;
 
 use imp::audit::{
-    OsvAnswer, OsvTransport, audit_report, audited_packages, describe_vulnerability,
-    known_vulnerability_ids, osv_query, osv_request, retry_delay,
+    OsvTransport, audit_report, audited_packages, describe_vulnerability, known_vulnerability_ids,
+    osv_query, osv_request,
 };
 use imp::config::{ConfigChange, Insertion};
+use imp::http_client::{Fetched, retry_delay};
 use imp::install::{
     DiskFileSystem, Prepared, ProjectFileSystem, commit_dependencies, component_skill,
 };
@@ -281,13 +282,13 @@ fn audit_reports_the_known_vulnerabilities_of_a_package() {
     );
 }
 
-struct FakeOsv<F: Fn(&str, Option<&Value>) -> OsvAnswer> {
+struct FakeOsv<F: Fn(&str, Option<&Value>) -> Fetched> {
     answer: F,
     waits: RefCell<Vec<u64>>,
 }
 
-impl<F: Fn(&str, Option<&Value>) -> OsvAnswer> OsvTransport for FakeOsv<F> {
-    fn send(&self, url: &str, body: Option<&Value>) -> anyhow::Result<OsvAnswer> {
+impl<F: Fn(&str, Option<&Value>) -> Fetched> OsvTransport for FakeOsv<F> {
+    fn send(&self, url: &str, body: Option<&Value>) -> Result<Fetched, ureq::Error> {
         Ok((self.answer)(url, body))
     }
 
@@ -296,15 +297,15 @@ impl<F: Fn(&str, Option<&Value>) -> OsvAnswer> OsvTransport for FakeOsv<F> {
     }
 }
 
-fn fake<F: Fn(&str, Option<&Value>) -> OsvAnswer>(answer: F) -> FakeOsv<F> {
+fn fake<F: Fn(&str, Option<&Value>) -> Fetched>(answer: F) -> FakeOsv<F> {
     FakeOsv {
         answer,
         waits: RefCell::new(Vec::new()),
     }
 }
 
-fn osv_answer(status: u16, body: Value, retry_after: Option<&str>) -> OsvAnswer {
-    OsvAnswer {
+fn osv_answer(status: u16, body: Value, retry_after: Option<&str>) -> Fetched {
+    Fetched {
         status,
         body: body.to_string().into_bytes(),
         retry_after: retry_after.map(str::to_string),
@@ -434,7 +435,7 @@ fn audit_retries_osv_after_a_rate_limit_or_a_server_error() {
     check(
         gave_up.as_deref()
             == Some(
-                "the OSV database did not answer - https://api.osv.dev/v1/vulns/GHSA-1 responded 500",
+                "the OSV database did not answer - https://api.osv.dev/v1/vulns/GHSA-1 responded 500 - imp tried 4 times",
             ),
         format!("unexpected message: {gave_up:?}"),
     );

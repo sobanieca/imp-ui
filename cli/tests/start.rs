@@ -2,8 +2,11 @@ mod support;
 
 use imp::review::read_widget_mark;
 use imp::start::{Widget, client_script};
+use imp::websocket::{Incoming, Masking, Outgoing, read_message, write_message};
 use regex::Regex;
 use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpStream;
 use std::time::Duration;
 use support::worker::Worker;
 use support::*;
@@ -1096,4 +1099,255 @@ fn a_loaded_project_file_goes_to_the_log_and_not_to_the_terminal() {
         assert_eq!(lines_of(&terminal, entry), 1, "{entry} in:\n{terminal}");
         assert_eq!(lines_of(&log, entry), 1, "{entry} in:\n{log}");
     }
+}
+
+#[test]
+fn a_served_asset_outside_public_gives_one_warning() {
+    let dir = TempDir::new();
+    write(&dir.join("index.html"), "<!doctype html><title>app</title>");
+    write(&dir.join("src/main.js"), "export {}\n");
+    write(&dir.join("src/data.json"), "{}\n");
+    write(&dir.join("src/my sheet.png"), "png");
+    write(&dir.join("public/logo.svg"), "<svg/>\n");
+    let server = start_dev(&dir.path, &[]);
+    for path in [
+        "/",
+        "/src/main.js",
+        "/src/data.json",
+        "/logo.svg",
+        "/src/missing.png",
+        "/src/my%20sheet.png",
+        "/src/my%20sheet.png?v=2",
+    ] {
+        get(server.port, path);
+    }
+    let warning = "src/my sheet.png is not in public/";
+    check(
+        wait_for(
+            || server.output().contains(warning),
+            Duration::from_secs(10),
+        ),
+        "the server prints the warning",
+    );
+    let output = server.output();
+    assert_eq!(output.matches("is not in public/").count(), 1, "{output}");
+}
+
+const LIVE_MOCK: &str = "const people = new Map()
+const tellAll = (message) => {
+  for (const socket of people.keys()) socket.send(JSON.stringify(message))
+}
+export const mocks = [
+  { route: 'GET /api/live/:room', socket: {
+    open(socket, { params, query }) {
+      people.set(socket, `${query.name}@${params.room}`)
+      socket.send(JSON.stringify({ hello: people.get(socket) }))
+    },
+    message(socket, text) {
+      if (text === 'ping') return socket.send('pong')
+      const message = JSON.parse(text)
+      if (message.leave) return socket.close(message.code ?? 4001, 'bye')
+      if (message.fail) throw new Error('bad move')
+      setTimeout(() => tellAll({ from: people.get(socket), ...message }), 1)
+    },
+    close(socket, code) {
+      clearTimeout(null)
+      const name = people.get(socket)
+      people.delete(socket)
+      tellAll({ left: name, code })
+    },
+  } },
+  { route: 'POST /api/live/:room', socket: {} },
+  { route: 'GET /api/live/:room', handler: () => ({ body: 'http' }) },
+]
+";
+
+struct Live {
+    reader: BufReader<TcpStream>,
+}
+
+impl Live {
+    fn open(port: u16, path: &str, headers: &[(&str, &str)]) -> (String, Live) {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let mut request = format!(
+            "GET {path} HTTP/1.1\r\nhost: localhost:{port}\r\nupgrade: websocket\r\nconnection: keep-alive, Upgrade\r\nsec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\nsec-websocket-version: 13\r\n"
+        );
+        for (name, value) in headers {
+            request.push_str(&format!("{name}: {value}\r\n"));
+        }
+        stream
+            .write_all(format!("{request}\r\n").as_bytes())
+            .unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut head = String::new();
+        while !head.ends_with("\r\n\r\n") && reader.read_line(&mut head).unwrap() > 0 {}
+        (head, Live { reader })
+    }
+
+    fn join(port: u16, path: &str) -> Live {
+        let own = format!("http://localhost:{port}");
+        let (head, live) = Live::open(port, path, &[("origin", &own)]);
+        check(
+            head.starts_with("HTTP/1.1 101 Switching Protocols\r\n")
+                && head.contains("sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"),
+            format!("the handshake answered:\n{head}"),
+        );
+        live
+    }
+
+    fn say(&mut self, message: Outgoing) {
+        write_message(self.reader.get_mut(), &message, &Masking::Client).unwrap();
+    }
+
+    fn text(&mut self, text: &str) {
+        self.say(Outgoing::Text(text.into()));
+    }
+
+    fn hear(&mut self) -> String {
+        match read_message(&mut self.reader, usize::MAX, |_| {}) {
+            Ok(Incoming::Text(text)) => text,
+            Ok(Incoming::Close(code, reason)) => format!("closed {code} {reason}"),
+            Err(error) => format!("broken: {error}"),
+        }
+    }
+}
+
+fn live_project() -> TempDir {
+    let dir = TempDir::new();
+    write(&dir.join("index.html"), "<!doctype html>\n");
+    write(
+        &dir.join("imp.json"),
+        "{ \"mocks\": { \"folder\": \"mocks\", \"enabled\": true } }\n",
+    );
+    write(&dir.join("mocks/live.mock.js"), LIVE_MOCK);
+    dir
+}
+
+#[test]
+fn a_mock_socket_talks_to_every_page() {
+    let dir = live_project();
+    let server = start_dev(&dir.path, &["--no-reload"]);
+    let mut ann = Live::join(server.port, "/api/live/7?name=Ann%20B");
+    assert_eq!(ann.hear(), r#"{"hello":"Ann B@7"}"#);
+    let mut bob = Live::join(server.port, "/api/live/7?name=Bob");
+    assert_eq!(bob.hear(), r#"{"hello":"Bob@7"}"#);
+    ann.text("ping");
+    assert_eq!(ann.hear(), "pong");
+    let long = "x".repeat(70_000);
+    ann.text(&json!({ "say": long }).to_string());
+    for live in [&mut ann, &mut bob] {
+        assert_eq!(
+            live.hear(),
+            json!({ "from": "Ann B@7", "say": long }).to_string()
+        );
+    }
+    bob.text(r#"{"leave":true}"#);
+    assert_eq!(bob.hear(), "closed 4001 bye");
+    bob.say(Outgoing::Close(4001, String::new()));
+    assert_eq!(ann.hear(), r#"{"left":"Bob@7","code":4001}"#);
+    let mut cy = Live::join(server.port, "/api/live/7?name=Cy");
+    let _ = cy.hear();
+    drop(cy);
+    assert_eq!(ann.hear(), r#"{"left":"Cy@7","code":1006}"#);
+    let mut dan = Live::join(server.port, "/api/live/7?name=Dan");
+    let _ = dan.hear();
+    dan.text(r#"{"leave":true,"code":1006}"#);
+    assert_eq!(dan.hear(), "closed 1011 the mock failed");
+    dan.say(Outgoing::Close(1011, String::new()));
+    assert_eq!(ann.hear(), r#"{"left":"Dan@7","code":1011}"#);
+    ann.text(r#"{"fail":true}"#);
+    assert_eq!(ann.hear(), "closed 1011 the mock failed");
+    assert_eq!(ask_mock(server.port, "/api/live/7"), "200 http");
+    check(
+        wait_for(
+            || read(&dir.join(".imp/dev.log")).contains("message() threw: bad move"),
+            Duration::from_secs(10),
+        ),
+        "the server reports the error of the mock",
+    );
+    let output = server.output();
+    for expected in [
+        "mocks - socket /api/live/7 opened (mocks/live.mock.js #1)",
+        "mocks - socket /api/live/7 closed 1006",
+    ] {
+        check(
+            output.contains(expected),
+            format!("{expected} in:\n{output}"),
+        );
+    }
+    check(
+        read(&dir.join(".imp/dev.log")).contains("mocks/live.mock.js #2 must be { route: 'GET "),
+        "a socket on another method is a problem",
+    );
+}
+
+#[test]
+fn an_edit_of_the_mocks_ends_their_sockets() {
+    let dir = live_project();
+    let server = start_dev(&dir.path, &["--no-reload"]);
+    let mut ann = Live::join(server.port, "/api/live/7?name=Ann");
+    let _ = ann.hear();
+    write(
+        &dir.join("mocks/live.mock.js"),
+        &LIVE_MOCK.replace("hello", "welcome"),
+    );
+    let mut bob = Live::join(server.port, "/api/live/7?name=Bob");
+    assert_eq!(bob.hear(), r#"{"welcome":"Bob@7"}"#);
+    assert_eq!(ann.hear(), "closed 1012 the mocks load again");
+}
+
+#[test]
+fn the_dev_server_opens_a_socket_only_for_its_own_pages() {
+    let dir = live_project();
+    let server = start_dev(&dir.path, &["--no-reload"]);
+    let own = format!("http://localhost:{}", server.port);
+    let status = |path: &str, headers: &[(&str, &str)]| {
+        let (head, _) = Live::open(server.port, path, headers);
+        head.split(' ').nth(1).unwrap_or("").to_string()
+    };
+    assert_eq!(
+        status("/api/live/7", &[("origin", "https://evil.example")]),
+        "403"
+    );
+    assert_eq!(status("/api/live/7", &[]), "403");
+    assert_eq!(status("/api/other", &[("origin", &own)]), "404");
+    check(
+        wait_for(
+            || {
+                server
+                    .output()
+                    .contains("no mock takes the WebSocket /api/other")
+            },
+            Duration::from_secs(10),
+        ),
+        "the server names the socket without a mock",
+    );
+}
+
+#[test]
+fn the_socket_of_imp_comes_back_after_the_mock_ends_it() {
+    if !has_browser() {
+        return;
+    }
+    let dir = live_project();
+    write(
+        &dir.join("index.html"),
+        "<!doctype html><title>live</title><div id=\"app\"></div><script type=\"module\" src=\"/main.js\"></script>\n",
+    );
+    write(
+        &dir.join("main.js"),
+        "import { component, mount } from 'imp'\nimport { div } from 'imp/html'\nimport { openSocket } from 'imp/socket'\n\nglobalThis.heard = []\nconst live = component('test-live', {\n  setup: (self) => {\n    globalThis.live = openSocket(self, '/api/live/7?name=Page', {\n      heartbeat: 200,\n      onMessage: (message) => heard.push(message),\n      onClose: ({ code, reconnects }) => heard.push([code, reconnects]),\n    })\n    return div()\n  },\n})\nmount('#app', live())\n",
+    );
+    write(
+        &dir.join("live.spec.js"),
+        "import { expect, test } from 'imp/test'\n\ntest('the page talks to the mock', async ({ page }) => {\n  const heard = (count) => page.waitForFunction((count) => globalThis.heard?.length >= count, {}, count)\n  await heard(1)\n  await page.evaluate(() => live.send({ fail: true }))\n  await heard(3)\n  await new Promise((resolve) => setTimeout(resolve, 1000))\n  await page.evaluate(() => live.send({ say: 'again' }))\n  await heard(4)\n  await page.evaluate(() => live.send({ leave: true }))\n  await heard(5)\n  expect(await page.evaluate(() => [globalThis.heard, live.status.get()])).toEqual([\n    [{ hello: 'Page@7' }, [1011, true], { hello: 'Page@7' }, { from: 'Page@7', say: 'again' }, [4001, false]],\n    'closed',\n  ])\n})\n",
+    );
+    let result = run_imp(&["test", "live.spec.js"], &dir.path);
+    check(
+        result.code == 0,
+        format!("the spec failed:\n{}\n{}", result.stdout, result.stderr),
+    );
 }

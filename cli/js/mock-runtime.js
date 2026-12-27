@@ -1,4 +1,4 @@
-export const mockRuntime = ({ modules, files, reply, report }) => {
+export const mockRuntime = ({ modules, files, reply, report, sendText, closeSocket }) => {
   const EMPTY_BODY_STATUSES = new Set([204, 205, 304])
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -37,6 +37,17 @@ export const mockRuntime = ({ modules, files, reply, report }) => {
     }
   }
 
+  const SOCKET_HANDLERS = ['open', 'message', 'close']
+
+  const isSocketOf = (entry) =>
+    entry.handler === undefined
+    && entry.match === undefined
+    && typeof entry.socket === 'object'
+    && entry.socket !== null
+    && Object.entries(entry.socket).every(
+      ([name, run]) => SOCKET_HANDLERS.includes(name) && typeof run === 'function',
+    )
+
   const collectEntries = () => {
     const problems = []
     const entries = modules.flatMap((module, fileIndex) => {
@@ -49,12 +60,21 @@ export const mockRuntime = ({ modules, files, reply, report }) => {
       return declared.flatMap((entry, index) => {
         const source = `${file} #${index + 1}`
         const route = typeof entry?.match === 'function' ? null : routeMatcher(entry?.route)
+        if (entry?.socket !== undefined) {
+          if (!route || !entry.route.trim().startsWith('GET ') || !isSocketOf(entry)) {
+            problems.push(
+              `${source} must be { route: 'GET /api/live/:id', socket: { open, message, close } }, with functions`,
+            )
+            return []
+          }
+          return [{ route, socket: entry.socket, source }]
+        }
         if (
           (typeof entry?.match !== 'function' && !route)
           || typeof entry?.handler !== 'function'
         ) {
           problems.push(
-            `${source} must be { match, handler } or { route: 'GET /api/users/:id', handler }, with functions`,
+            `${source} must be { match, handler }, { route: 'GET /api/users/:id', handler } or { route, socket }, with functions`,
           )
           return []
         }
@@ -111,6 +131,7 @@ export const mockRuntime = ({ modules, files, reply, report }) => {
   const answer = async (id, text) => {
     const description = JSON.parse(text)
     for (const entry of entries) {
+      if (entry.socket) continue
       if (entry.route) {
         const params = entry.route(description)
         if (params) {
@@ -133,5 +154,73 @@ export const mockRuntime = ({ modules, files, reply, report }) => {
     reply(id, JSON.stringify({ verdict: null, body: null }))
   }
 
-  return { sources: entries.map((entry) => entry.source), problems, answer }
+  const INTERNAL_ERROR = 1011
+  const RESERVED_CODES = [1004, 1005, 1006, 1015]
+  const LONGEST_REASON = 123
+  const sockets = new Map()
+
+  const isSendable = (code) =>
+    Number.isInteger(code) && code >= 1000 && code < 5000 && !RESERVED_CODES.includes(code)
+
+  const closeWith = (id, code, reason) => {
+    if (sockets.has(id)) closeSocket(id, code, reason)
+  }
+
+  // An error in a handler ends the socket, so the page sees it as a lost connection.
+  const run = async (id, name, ...args) => {
+    const { entry, socket } = sockets.get(id)
+    try {
+      await entry.socket[name]?.(socket, ...args)
+    } catch (error) {
+      report(`${entry.source} ${name}() threw: ${messageOf(error)}`)
+      closeWith(id, INTERNAL_ERROR, 'the mock failed')
+    }
+  }
+
+  const openSocket = (id, text) => {
+    const description = JSON.parse(text)
+    for (const entry of entries) {
+      const params = entry.socket && entry.route(description)
+      if (!params) continue
+      const socket = {
+        send(data) {
+          if (typeof data !== 'string') {
+            throw new TypeError('socket.send() takes a string - use JSON.stringify for an object')
+          }
+          sendText(id, data)
+        },
+        close(code = 1000, reason = '') {
+          if (!isSendable(code) || encodeURI(reason).length > LONGEST_REASON) {
+            throw new RangeError(
+              `socket.close() cannot send ${code} - use 1000, or 4000 to 4999, with a short reason`,
+            )
+          }
+          closeWith(id, code, reason)
+        },
+      }
+      sockets.set(id, { entry, socket })
+      run(id, 'open', { ...description, params })
+      return entry.source
+    }
+    return null
+  }
+
+  const socketText = (id, text) => {
+    if (sockets.has(id)) run(id, 'message', text)
+  }
+
+  const socketClosed = (id, code, reason) => {
+    if (!sockets.has(id)) return
+    run(id, 'close', code, reason)
+    sockets.delete(id)
+  }
+
+  return {
+    sources: entries.map((entry) => entry.source),
+    problems,
+    answer,
+    openSocket,
+    socketText,
+    socketClosed,
+  }
 }

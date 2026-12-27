@@ -8,7 +8,7 @@ use serde_json::Value;
 const NPM_SIGNING_KEYS: &str = "https://registry.npmjs.org/-/npm/v1/keys";
 
 fn fetch_json(url: &str, what: &str) -> Result<Value> {
-    let response = get(url, &[], None)?;
+    let response = get(url, &[])?;
     if !response.ok() {
         bail!(
             "could not read {what} - {url} responded {}",
@@ -19,7 +19,7 @@ fn fetch_json(url: &str, what: &str) -> Result<Value> {
 }
 
 fn fetch_bytes(url: &str, what: &str) -> Result<Vec<u8>> {
-    let response = get(url, &[], None)?;
+    let response = get(url, &[])?;
     if !response.ok() {
         bail!(
             "could not download {what} - {url} responded {}",
