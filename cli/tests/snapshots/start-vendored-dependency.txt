@@ -1,5 +1,6 @@
 GET /dependencies/mitt/mitt.js
 status: 200
 content-type: text/javascript; charset=utf-8
+cache-control: no-store
 
 [vendored module: default export is function, emit('ping') delivered 'pong']

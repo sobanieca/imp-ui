@@ -1,5 +1,6 @@
 GET /assets
 status: 302
 location: /assets/
+cache-control: no-store
 
 

@@ -482,22 +482,17 @@ fn event_stream(clients: &Clients) -> Response {
             }
         }),
     )
-    .header("cache-control", "no-store")
-}
-
-fn json_response(body: Value, status: u16) -> Response {
-    Response::json(status, &body).header("cache-control", "no-store")
 }
 
 fn save_review(request: &Request, root: &Path, recent_log: Option<&DevLog>) -> Response {
     if !crate::review::is_local_address(&request.peer) {
-        return json_response(
-            json!({ "error": "reviews are only accepted from this machine" }),
+        return Response::json(
             403,
+            &json!({ "error": "reviews are only accepted from this machine" }),
         );
     }
     let Some(payload) = request.json() else {
-        return json_response(json!({ "error": "the review could not be read" }), 400);
+        return Response::json(400, &json!({ "error": "the review could not be read" }));
     };
     let log = recent_log
         .map(|log| log.recent(REVIEW_LOG_LINES))
@@ -505,11 +500,11 @@ fn save_review(request: &Request, root: &Path, recent_log: Option<&DevLog>) -> R
     match crate::review::write_review(root, &payload, &log) {
         Ok(path) => {
             logger::info(&format!("review - {path}"));
-            json_response(json!({ "path": path }), 200)
+            Response::json(200, &json!({ "path": path }))
         }
         Err(error) => {
             logger::error(&format!("review - {error}"));
-            json_response(json!({ "error": error.to_string() }), 400)
+            Response::json(400, &json!({ "error": error.to_string() }))
         }
     }
 }
@@ -757,8 +752,7 @@ impl Handler {
             report_service_worker(&worker, declared);
         }
         if let Some(problem) = &worker.problem {
-            return Response::text(500, format!("service worker - {problem}"))
-                .header("cache-control", "no-store");
+            return Response::text(500, format!("service worker - {problem}"));
         }
         let endpoint = self.app.mocks.as_ref().map(|_| MOCK_ENDPOINT);
         Response::new(
@@ -767,7 +761,6 @@ impl Handler {
             assemble_service_worker(&worker.source, endpoint, &self.app.env, &self.app.flags),
         )
         .header("service-worker-allowed", "/")
-        .header("cache-control", "no-store")
     }
 
     fn serve_icon(&self, path: &str, pwa: &Map<String, Value>) -> Response {
@@ -777,8 +770,7 @@ impl Handler {
         });
         match icons {
             Ok(icons) => match icons.iter().find(|icon| icon.file == file) {
-                Some(icon) => Response::new(200, "image/png", icon.bytes.clone())
-                    .header("cache-control", "no-store"),
+                Some(icon) => Response::new(200, "image/png", icon.bytes.clone()),
                 None => not_found(path),
             },
             Err(problem) => Response::text(500, problem.clone()),
@@ -806,8 +798,7 @@ impl Handler {
                     200,
                     "application/manifest+json",
                     build_manifest(pwa, DEV_ICON_PREFIX, "/", "/"),
-                )
-                .header("cache-control", "no-store");
+                );
             }
             if path.starts_with(DEV_ICON_PREFIX) {
                 return self.serve_icon(path, pwa);

@@ -1,6 +1,7 @@
 GET /app.js
 status: 200
 content-type: text/javascript; charset=utf-8
+cache-control: no-store
 
 import mitt from 'mitt'
 import { greeting } from './lib.js'

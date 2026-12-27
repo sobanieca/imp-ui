@@ -902,10 +902,6 @@ fn failure_module(message: &str) -> String {
     )
 }
 
-fn no_store(response: Response) -> Response {
-    response.header("cache-control", "no-store")
-}
-
 fn is_page_request(request: &Request) -> bool {
     let name = request.path.rsplit('/').next().unwrap_or("");
     let hidden = crate::http_server::percent_decode_strict(&request.path)
@@ -972,11 +968,11 @@ impl PreviewServer {
 
     fn page(&self) -> Response {
         let html = app_page(self.read_entry().as_deref());
-        no_store(Response::new(
+        Response::new(
             200,
             "text/html; charset=utf-8",
             inject_imp(&html, &self.app.app.head_injection),
-        ))
+        )
     }
 
     pub fn handle(&self, request: Request) -> Response {
@@ -985,8 +981,7 @@ impl PreviewServer {
         }
         if let Some(name) = request.path.strip_prefix(BUNDLE_PREFIX) {
             let built = self.load_build();
-            let script =
-                |code: String| no_store(Response::new(200, "text/javascript; charset=utf-8", code));
+            let script = |code: String| Response::new(200, "text/javascript; charset=utf-8", code);
             if name == format!("{APP_BUNDLE_NAME}.js")
                 && let Some(error) = &built.error
             {

@@ -21,6 +21,8 @@ imp resolves the port in this order: `--port`, then `devServerPort` in `imp.json
   `Host` gets `403`. With `--host 0.0.0.0`, open a printed URL, not a name such as `mybox.local`.
 - **A tunnel needs `--allow-host <name>`** with its public name, without a scheme. Repeat it for each
   name. It does not change the listen address. Everyone who reaches the tunnel can read the files.
+- **Every response has `Cache-Control: no-store`.** No browser and no proxy keeps an old module, so a
+  reload shows the last edit.
 - **Its endpoints answer only its own pages.** `/@imp/events`, `/@imp/log`, `/@imp/mock` and
   `/@imp/review` refuse another origin with `403`. A POST must be `application/json`.
 - **A path segment that starts with `.` is `404`**, except `.well-known/`. Do not put a served file

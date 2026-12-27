@@ -972,6 +972,42 @@ fn the_dev_server_answers_a_tunnel_name_that_allow_host_names() {
 }
 
 #[test]
+fn every_answer_of_the_dev_server_has_one_no_store_header() {
+    let dir = TempDir::new();
+    copy_directory(&fixture("start-mocks"), &dir.path);
+    write(&dir.join("src/main.js"), "export {}\n");
+    write(
+        &dir.join("note.preview.js"),
+        "import { div } from 'imp/html'\nexport const plain = div('note')\n",
+    );
+    let servers = [
+        ("imp start", start_dev(&dir.path, &[])),
+        ("imp preview", start_preview(&dir.path, &[])),
+    ];
+    for (label, server) in &servers {
+        for (path, status) in [
+            ("/", 200),
+            ("/src/main.js", 200),
+            ("/src", 302),
+            ("/@imp/imp.js", 200),
+            ("/@imp/sw.js", 200),
+            ("/@imp/events", 403),
+            ("/missing.js", 404),
+        ] {
+            let answer = get(server.port, path);
+            let values: Vec<&str> = answer
+                .headers
+                .iter()
+                .filter(|(name, _)| name == "cache-control")
+                .map(|(_, value)| value.as_str())
+                .collect();
+            assert_eq!(answer.status, status, "{label} {path}");
+            assert_eq!(values, ["no-store"], "{label} {path}");
+        }
+    }
+}
+
+#[test]
 fn the_dev_server_serves_a_file_and_a_folder_with_a_non_ascii_name() {
     let dir = TempDir::new();
     copy_directory(&fixture("basic"), &dir.path);

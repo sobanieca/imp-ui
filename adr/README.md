@@ -116,6 +116,7 @@ These are the conventions:
 | [transitive-duplication-accepted](transitive-duplication-accepted.md)       | No dedupe across vendored bundles - by design                                                     |
 | [two-level-testing](two-level-testing.md)                                   | imp test: unit tests in a blank page, specs against the app, both in Chrome                       |
 | [test-browser](test-browser.md)                                             | The installed Chrome first, a pinned download only without one; SwiftShader for WebGL; sandbox on |
+| [dev-server-no-store](dev-server-no-store.md)                               | Every response of the dev server has Cache-Control: no-store, written in one place                |
 | [dev-server-mocks](dev-server-mocks.md)                                     | Mocks from *.mock.js files, run by imp start, reached through the worker                          |
 | [service-worker-dev-mode](service-worker-dev-mode.md)                       | Dev mode is startDevMode() in any worker; a project keeps its own                                 |
 | [fake-timers](fake-timers.md)                                               | fakeTimers option: virtual clock for unit tests                                                   |

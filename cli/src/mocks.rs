@@ -129,7 +129,7 @@ fn verdict_header(verdict: &Json) -> String {
 }
 
 fn unanswered() -> Response {
-    Response::empty(204).header("cache-control", "no-store")
+    Response::empty(204)
 }
 
 impl Mocks {
@@ -266,9 +266,7 @@ impl Mocks {
         let reply = match reply {
             Err(failure) => {
                 let verdict = serde_json::json!({ "source": "mocks", "error": failure });
-                return Response::empty(200)
-                    .header(MOCK_VERDICT_HEADER, &verdict_header(&verdict))
-                    .header("cache-control", "no-store");
+                return Response::empty(200).header(MOCK_VERDICT_HEADER, &verdict_header(&verdict));
             }
             Ok(reply) => reply,
         };
@@ -288,7 +286,6 @@ impl Mocks {
         };
         Response::new(200, "application/octet-stream", bytes)
             .header(MOCK_VERDICT_HEADER, &verdict_header(verdict))
-            .header("cache-control", "no-store")
     }
 }
 

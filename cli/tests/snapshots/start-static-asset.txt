@@ -1,5 +1,6 @@
 GET /assets/note.txt
 status: 200
 content-type: text/plain; charset=utf-8
+cache-control: no-store
 
 hello from assets

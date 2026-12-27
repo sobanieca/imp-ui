@@ -1,5 +1,6 @@
 GET /@imp/sw.js
 status: 404
 content-type: text/plain; charset=utf-8
+cache-control: no-store
 
 not found: sw.js

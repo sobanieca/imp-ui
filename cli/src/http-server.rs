@@ -98,7 +98,6 @@ impl Response {
             "application/json",
             serde_json::to_vec(value).unwrap(),
         )
-        .header("cache-control", "no-store")
     }
 
     pub fn empty(status: u16) -> Response {
@@ -222,7 +221,7 @@ fn write_response(
     head_only: bool,
 ) -> std::io::Result<bool> {
     let mut head = format!(
-        "HTTP/1.1 {} {}\r\n",
+        "HTTP/1.1 {} {}\r\ncache-control: no-store\r\n",
         response.status,
         status_text(response.status)
     );

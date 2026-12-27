@@ -353,6 +353,9 @@ imp start --allow-host my-box.tunnel.example
 Give the host name without a scheme. A port is ignored. Repeat the flag for each name. The page of a
 tunnel can use `https`, and the endpoints of the dev server accept it.
 
+The dev server sends `Cache-Control: no-store` with every response. So the browser and a proxy in
+front of the tunnel keep no copy, and a reload always shows your last edit.
+
 > **Warning:** With `--allow-host`, everyone who reaches the tunnel can read the files of your
 > project. Use `--allow-host` only for a tunnel that you control, and stop the server when you are
 > done.
