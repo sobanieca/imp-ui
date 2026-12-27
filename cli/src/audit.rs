@@ -458,9 +458,9 @@ pub fn cyclonedx_bom(
 }
 
 fn random_uuid() -> Result<String> {
-    use ring::rand::SecureRandom;
+    use aws_lc_rs::rand::SecureRandom;
     let mut bytes = [0u8; 16];
-    ring::rand::SystemRandom::new()
+    aws_lc_rs::rand::SystemRandom::new()
         .fill(&mut bytes)
         .map_err(|_| anyhow!("no random source"))?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;

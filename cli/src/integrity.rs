@@ -68,8 +68,10 @@ fn signature_matches(key: &str, message: &str, signature: &str) -> bool {
     let Some(point) = spki_point(&key) else {
         return false;
     };
-    let public_key =
-        ring::signature::UnparsedPublicKey::new(&ring::signature::ECDSA_P256_SHA256_ASN1, point);
+    let public_key = aws_lc_rs::signature::UnparsedPublicKey::new(
+        &aws_lc_rs::signature::ECDSA_P256_SHA256_ASN1,
+        point,
+    );
     public_key.verify(message.as_bytes(), &signature).is_ok()
 }
 

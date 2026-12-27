@@ -826,6 +826,7 @@ them. The text of each license is above.
 
 ```
 adler2@2.0.1 - 0BSD OR MIT OR Apache-2.0 - Copyright (C) Jonas Schievink <jonasschievink@gmail.com>
+adler32furious@0.1.2 - MIT OR Apache-2.0 - Copyright 2026 adler32furious contributors - Copyright 2016 Eric Biggers - Copyright 2024 Google LLC
 aho-corasick@1.1.5 - Unlicense OR MIT - Copyright (c) 2015 Andrew Gallant
 allocator-api2@0.2.21 - MIT OR Apache-2.0 - authors: Zakarum <zaq.dev@icloud.com>
 android_system_properties@0.1.7 - MIT OR Apache-2.0 - Copyright 2016 Nicolas Silva - Copyright (c) 2013 Nicolas Silva
@@ -834,6 +835,8 @@ append-only-vec@0.1.10 - MIT OR Apache-2.0 - authors: David Roundy <daveroundy@g
 arcstr@1.2.0 - Apache-2.0 OR MIT OR Zlib - Copyright 2016 The Miri Developers - Copyright (c) 2020 Thom Chiovoloni
 arrayref@0.3.9 - BSD-2-Clause - Copyright (c) 2015 David Roundy <roundyd@physics.oregonstate.edu>
 arrayvec@0.7.9 - MIT OR Apache-2.0 - Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
+aws-lc-rs@1.20.0 - ISC AND (Apache-2.0 OR ISC) - Copyright Amazon.com, Inc. or its affiliates.
+aws-lc-sys@0.48.0 - ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) - Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved. - Copyright (c) 2014-2024 Google Inc. - Copyright (c) 2025-2026 Google Inc. - Copyright (c) 1998-2011 The OpenSSL Project. All rights reserved. - Copyright (c) 1995-1998 Eric Young (eay@cryptsoft.com). All rights reserved. - Copyright (c) The mlkem-native project authors. - Copyright (c) The mldsa-native project authors. - Copyright (c) 2015-2020 the fiat-crypto authors. - Copyright (C) 2017 - 2025, Stephan Mueller <smueller@chronox.de>. - Copyright 2008 Google Inc. - Copyright (c) The Go Authors. All rights reserved.
 base-encode@0.3.1 - MIT - authors: Janis Pritzkau <janispritzkau@gmail.com>
 base64-simd@0.8.0 - MIT
 base64@0.23.1 - MIT OR Apache-2.0 - Copyright (c) 2025 Alice Maz, Marshall Pierce
@@ -891,14 +894,14 @@ event-listener@5.4.2 - Apache-2.0 OR MIT - authors: Stjepan Glavina <stjepang@gm
 fast-glob@1.1.2 - MIT - authors: shulaoda <laipichan@qq.com>, fast-glob contributors
 fastrand@2.5.0 - Apache-2.0 OR MIT - authors: Stjepan Glavina <stjepang@gmail.com>
 fdeflate@0.3.7 - MIT OR Apache-2.0 - authors: The image-rs Developers
-fearless_simd@1.3.0 - Apache-2.0 OR MIT - Copyright (c) 2018 Raph Levien
+fearless_simd@1.4.0 - Apache-2.0 OR MIT - Copyright (c) 2018 Raph Levien
 filetime@0.2.30 - MIT/Apache-2.0 - Copyright (c) 2014 Alex Crichton
 filtra@0.1.1 - Apache-2.0 OR MIT - Copyright 2026 the filtra Authors
 filtra_core@0.1.1 - Apache-2.0 OR MIT - Copyright 2026 the filtra Authors
 filtra_kernels@0.1.1 - Apache-2.0 OR MIT - Copyright 2026 the filtra Authors
 filtra_types@0.1.1 - Apache-2.0 OR MIT - Copyright 2026 the filtra Authors
 fixedbitset@0.5.9 - MIT OR Apache-2.0 - Copyright (c) 2015-2017
-flate2@1.1.11 - MIT OR Apache-2.0 - Copyright (c) 2014-2026 Alex Crichton
+flate2@1.2.0 - MIT OR Apache-2.0 - Copyright (c) 2014-2026 Alex Crichton
 float-cmp@0.10.0 - MIT - Copyright (c) 2014-2020 Optimal Computing (NZ) Ltd
 float-cmp@0.9.0 - MIT - Copyright (c) 2014-2020 Optimal Computing (NZ) Ltd
 foldhash@0.1.5 - Zlib - Copyright (c) 2024 Orson Peters
@@ -955,7 +958,7 @@ jni-macros@0.22.5 - MIT OR Apache-2.0
 jni-sys-macros@0.4.1 - MIT OR Apache-2.0 - authors: Robert Bragg <robert@sixbynine.org>
 jni-sys@0.4.1 - MIT OR Apache-2.0 - Copyright (c) 2015 The rust-jni-sys Developers
 jni@0.22.5 - MIT OR Apache-2.0 - authors: jni team
-js-sys@0.3.107 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
+js-sys@0.3.108 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
 json-escape-simd@3.1.3 - MIT - Copyright (c) 2024-2026 LongYinan and contributors
 json-strip-comments@3.1.3 - Apache-2.0
 jsonc-parser@0.34.2 - MIT - Copyright (c) 2020 David Sherret
@@ -967,7 +970,7 @@ lax-sql@0.3.0 - MIT - Copyright (c) 2026 the lax-sql authors
 lazy-regex-proc_macros@3.6.2 - MIT - authors: Canop <cano.petrole@gmail.com>
 lazy-regex@3.6.2 - MIT - Copyright (c) 2018 Canop
 lazy_static@1.5.1 - MIT OR Apache-2.0 - authors: Marvin Löbel <loebel.marvin@gmail.com>
-libc@0.2.191 - MIT OR Apache-2.0 - Copyright (c) The Rust Project Developers
+libc@0.2.192 - MIT OR Apache-2.0 - Copyright (c) The Rust Project Developers
 libmimalloc-sys@0.1.49 - MIT - Copyright 2019 Octavian Oncescu
 linux-raw-sys@0.12.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT - authors: Dan Gohman <dev@sunfishcode.online>
 litemap@0.8.3 - Unicode-3.0 - COPYRIGHT AND PERMISSION NOTICE - Copyright © 2020-2024 Unicode, Inc.
@@ -991,7 +994,7 @@ nodejs-semver@8.0.1 - Apache-2.0 - Copyright [2021] Felipe Seré and Kat Marchá
 nom@8.0.0 - MIT - Copyright (c) 2014-2019 Geoffroy Couprie
 nonmax@0.5.5 - MIT OR Apache-2.0 - Copyright (c) 2020 Lucien Greathouse
 notify-types@2.3.1 - MIT OR Apache-2.0 - Copyright 2023 Notify Contributors - Copyright (c) 2023 Notify Contributors
-notify@9.0.0 - CC0-1.0 - authors: Félix Saparelli <me@passcod.name>, Daniel Faust <hessijames@gmail.com>, Aron Heinecke <Ox0p54r36@t-online.de>
+notify@9.0.1 - CC0-1.0 - authors: Félix Saparelli <me@passcod.name>, Daniel Faust <hessijames@gmail.com>, Aron Heinecke <Ox0p54r36@t-online.de>
 nu-ansi-term@0.50.3 - MIT - Copyright (c) 2014 Benjamin Sago - Copyright (c) 2021-2022 The Nushell Project Developers
 num-bigint@0.5.1 - MIT OR Apache-2.0 - Copyright (c) 2014 The Rust Project Developers
 num-integer@0.1.47 - MIT OR Apache-2.0 - Copyright (c) 2014 The Rust Project Developers
@@ -1003,36 +1006,36 @@ objc2@0.6.5 - MIT - authors: Mads Marquart <mads@marquart.dk>
 once_cell@1.21.4 - MIT OR Apache-2.0 - authors: Aleksey Kladov <aleksey.kladov@gmail.com>
 openssl-probe@0.2.2 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
 outref@0.5.2 - MIT - Copyright (c) 2022 Nugine
-oxc-browserslist@5.0.1 - MIT - authors: Boshen <boshenc@gmail.com>, Pig Fang <g-plane@hotmail.com>
-oxc@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_allocator@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_ast@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_ast_macros@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_ast_visit@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_codegen@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_compat@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_data_structures@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_diagnostics@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_ecmascript@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_estree@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_formatter@0.82.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_formatter_core@0.82.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc-browserslist@5.0.2 - MIT - authors: Boshen <boshenc@gmail.com>, Pig Fang <g-plane@hotmail.com>
+oxc@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_allocator@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_ast@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_ast_macros@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_ast_visit@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_codegen@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_compat@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_data_structures@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_diagnostics@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_ecmascript@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_estree@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_formatter@0.83.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_formatter_core@0.83.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
 oxc_index@5.0.1 - MIT - Copyright 2016 The Miri Developers
-oxc_isolated_declarations@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_jsdoc@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_mangler@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_minifier@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_parser@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_regular_expression@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_resolver@11.25.0 - MIT - authors: Boshen <boshenc@gmail.com>
-oxc_semantic@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_isolated_declarations@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_jsdoc@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_mangler@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_minifier@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_parser@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_regular_expression@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_resolver@11.25.1 - MIT - authors: Boshen <boshenc@gmail.com>
+oxc_semantic@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
 oxc_sourcemap@11.0.0 - BSD-3-Clause - Copyright (c) 2016 by Armin Ronacher.
-oxc_span@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_str@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_syntax@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_transformer@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_transformer_plugins@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
-oxc_traverse@0.163.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_span@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_str@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_syntax@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_transformer@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_transformer_plugins@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
+oxc_traverse@0.164.0 - MIT - authors: Boshen <boshenc@gmail.com>, Oxc contributors
 parking@2.2.1 - Apache-2.0 OR MIT - Copyright 2014-2020 The Rust Project Developers
 parking_lot_core@0.9.12 - MIT OR Apache-2.0 - Copyright (c) 2016 The Rust Project Developers
 pathdiff@0.2.3 - MIT/Apache-2.0 - Copyright 2017 The Rust Project Developers
@@ -1050,10 +1053,10 @@ polycool@0.4.0 - MIT OR Apache-2.0 - Copyright (c) 2018 Raph Levien
 postcard@1.2.0 - MIT OR Apache-2.0 - Copyright (c) 2019 Anthony James Munns
 potential_utf@0.1.6 - Unicode-3.0 - COPYRIGHT AND PERMISSION NOTICE - Copyright © 2020-2024 Unicode, Inc.
 pretty_yaml@0.6.0 - MIT - authors: Pig Fang <g-plane@hotmail.com>
-proc-macro2@1.0.107 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>, Alex Crichton <alex@alexcrichton.com>
+proc-macro2@1.0.113 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>, Alex Crichton <alex@alexcrichton.com>
 pulldown-cmark-escape@0.11.0 - MIT - Copyright 2015 Google Inc. All rights reserved.
 pulldown-cmark@0.13.6 - MIT - Copyright 2015 Google Inc. All rights reserved.
-pxfm@0.2.2 - BSD-3-Clause OR Apache-2.0 - Copyright 2024 Radzivon Bartoshyk - Copyright (c) Radzivon Bartoshyk. All rights reserved.
+pxfm@0.2.4 - BSD-3-Clause OR Apache-2.0 - Copyright 2024 Radzivon Bartoshyk - Copyright (c) Radzivon Bartoshyk. All rights reserved.
 quick-error@2.0.1 - MIT/Apache-2.0 - Copyright (c) 2015 The quick-error Developers
 quote@1.0.47 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
 r-efi@7.2.0 - MIT OR Apache-2.0 OR LGPL-2.1-or-later
@@ -1072,32 +1075,32 @@ resvg@0.51.0 - Apache-2.0 OR MIT - Copyright 2017 the Resvg Authors
 rgb@0.8.53 - MIT - Copyright (c) 2019 Kornel
 ring@0.17.14 - Apache-2.0 AND ISC - Copyright (c) 2009 The Go Authors. All rights reserved. - Copyright 2015 The Chromium Authors. All rights reserved. - Copyright 2015-2025 Brian Smith.
 rolldown-ariadne@0.6.0 - MIT - Copyright (c) 2021-2022 Joshua Barretto
-rolldown@1.5.1 - MIT
-rolldown_cache_store@1.5.1 - MIT
-rolldown_common@1.5.1 - MIT
-rolldown_dev_common@1.5.1 - MIT
-rolldown_devtools@1.5.1 - MIT
-rolldown_devtools_action@1.5.1 - MIT
-rolldown_devtools_metrics@1.5.1 - MIT
-rolldown_ecmascript@1.5.1 - MIT
-rolldown_ecmascript_utils@1.5.1 - MIT
-rolldown_error@1.5.1 - MIT
-rolldown_fs@1.5.1 - MIT
-rolldown_plugin@1.5.1 - MIT
-rolldown_plugin_asset_module@1.5.1 - MIT
-rolldown_plugin_chunk_import_map@1.5.1 - MIT
-rolldown_plugin_copy_module@1.5.1 - MIT
-rolldown_plugin_data_url@1.5.1 - MIT
-rolldown_plugin_hmr@1.5.1 - MIT
-rolldown_plugin_lazy_compilation@1.5.1 - MIT
-rolldown_plugin_oxc_runtime@1.5.1 - MIT
-rolldown_plugin_source_phase_wasm@1.5.1 - MIT
-rolldown_plugin_utils@1.5.1 - MIT
-rolldown_resolver@1.5.1 - MIT
-rolldown_sourcemap@1.5.1 - MIT
-rolldown_std_utils@1.5.1 - MIT
-rolldown_tracing@1.5.1 - MIT
-rolldown_utils@1.5.1 - MIT
+rolldown@1.6.0 - MIT
+rolldown_cache_store@1.6.0 - MIT
+rolldown_common@1.6.0 - MIT
+rolldown_dev_common@1.6.0 - MIT
+rolldown_devtools@1.6.0 - MIT
+rolldown_devtools_action@1.6.0 - MIT
+rolldown_devtools_metrics@1.6.0 - MIT
+rolldown_ecmascript@1.6.0 - MIT
+rolldown_ecmascript_utils@1.6.0 - MIT
+rolldown_error@1.6.0 - MIT
+rolldown_fs@1.6.0 - MIT
+rolldown_plugin@1.6.0 - MIT
+rolldown_plugin_asset_module@1.6.0 - MIT
+rolldown_plugin_chunk_import_map@1.6.0 - MIT
+rolldown_plugin_copy_module@1.6.0 - MIT
+rolldown_plugin_data_url@1.6.0 - MIT
+rolldown_plugin_hmr@1.6.0 - MIT
+rolldown_plugin_lazy_compilation@1.6.0 - MIT
+rolldown_plugin_oxc_runtime@1.6.0 - MIT
+rolldown_plugin_source_phase_wasm@1.6.0 - MIT
+rolldown_plugin_utils@1.6.0 - MIT
+rolldown_resolver@1.6.0 - MIT
+rolldown_sourcemap@1.6.0 - MIT
+rolldown_std_utils@1.6.0 - MIT
+rolldown_tracing@1.6.0 - MIT
+rolldown_utils@1.6.0 - MIT
 rowan@0.16.1 - MIT OR Apache-2.0 - authors: Aleksey Kladov <aleksey.kladov@gmail.com>
 roxmltree@0.21.3 - MIT OR Apache-2.0 - Copyright (c) 2018 Yevhenii Reizner
 rquickjs-core@0.15.0 - MIT - authors: Mees Delzenne <mees.delzenne@gmail.com>, K. <kayo@illumium.org>
@@ -1105,7 +1108,7 @@ rquickjs-sys@0.15.0 - MIT - authors: Mees Delzenne <mees.delzenne@gmail.com>
 rquickjs@0.15.0 - MIT - Copyright (c) 2020 Mees Delzenne - Copyright (c) 2025 Rquickjs Contributors
 rustc-hash@1.1.0 - Apache-2.0/MIT - authors: The Rust Project Developers
 rustc-hash@2.1.5 - Apache-2.0 OR MIT - authors: The Rust Project Developers
-rustix@1.1.6 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT - authors: Dan Gohman <dev@sunfishcode.online>, Jakub Konka <kubkon@jakubkonka.com>
+rustix@1.1.7 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT - authors: Dan Gohman <dev@sunfishcode.online>, Jakub Konka <kubkon@jakubkonka.com>
 rustls-native-certs@0.8.5 - Apache-2.0 OR ISC OR MIT - Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com> - Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
 rustls-pki-types@1.16.0 - MIT OR Apache-2.0 - Copyright 2023 Dirkjan Ochtman - Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl>
 rustls-platform-verifier-android@0.2.0 - MIT OR Apache-2.0
@@ -1134,28 +1137,29 @@ simd-utf16-len@0.4.0 - MIT - Copyright (c) 2026 Cong-Cong Pan - Copyright (c) Th
 simd_cesu8@1.2.1 - Apache-2.0 OR MIT - authors: Sean C. Roach <me@seancroach.dev>
 simdutf8@0.1.5 - MIT OR Apache-2.0 - authors: Hans Kratz <hans@appfour.com>
 simplecss@0.2.2 - Apache-2.0 OR MIT - Copyright (c) 2018 Reizner Evgeniy
-siphasher@1.0.5 - MIT OR Apache-2.0 - Copyright 2012-2016 The Rust Project Developers. - Copyright 2016-2026 Frank Denis.
+siphasher@1.0.6 - MIT OR Apache-2.0 - Copyright 2012-2016 The Rust Project Developers. - Copyright 2016-2026 Frank Denis.
+sirocco@0.4.3 - MIT OR Apache-2.0 - Copyright 2016 Eric Biggers - Copyright 2024 Google LLC - Copyright 2026 sirocco contributors
 slab@0.4.12 - MIT - Copyright (c) 2019 Carl Lerche
-smallvec@1.16.6 - MIT OR Apache-2.0 - Copyright (c) 2018 The Servo Project Developers
+smallvec@1.16.7 - MIT OR Apache-2.0 - Copyright (c) 2018 The Servo Project Developers
 smawk@0.3.3 - MIT - Copyright (c) 2017 Martin Geisler
 stable_deref_trait@1.2.1 - MIT OR Apache-2.0 - Copyright (c) 2017 Robert Grosse
 static_assertions@1.1.0 - MIT OR Apache-2.0 - Copyright (c) 2017 Nikolai Vazquez
 strict-num@0.1.1 - MIT - Copyright (c) 2022 Yevhenii Reizner
-string_wizard@1.5.1 - MIT
+string_wizard@1.6.0 - MIT
 subtle@2.6.1 - BSD-3-Clause - Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved. - Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
 sugar_path@3.0.0 - MIT - Copyright (c) 2022 HeYunfei
 supports-color@3.0.2 - Apache-2.0 - authors: Kat Marchán <kzm@zkat.tech>
 svgtypes@0.16.2 - Apache-2.0 OR MIT - Copyright (c) 2018 Yevhenii Reizner
 syn@1.0.109 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
 syn@2.0.119 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
-syn@3.0.10 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
+syn@3.0.11 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
 synstructure@0.14.0 - MIT - Copyright 2016 Nika Layzell
 tar@0.4.47 - MIT OR Apache-2.0 - Copyright (c) The tar-rs Project Contributors
 termcolor@1.4.1 - Unlicense OR MIT - Copyright (c) 2015 Andrew Gallant
 text-size@1.1.1 - MIT OR Apache-2.0 - authors: Aleksey Kladov <aleksey.kladov@gmail.com>, Christopher Durham (CAD97) <cad97@cad97.com>
 textwrap@0.16.4 - MIT - Copyright (c) 2016 Martin Geisler
-thiserror-impl@2.0.21 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
-thiserror@2.0.21 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
+thiserror-impl@2.0.24 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
+thiserror@2.0.24 - MIT OR Apache-2.0 - authors: David Tolnay <dtolnay@gmail.com>
 thread_local@1.1.10 - MIT OR Apache-2.0 - Copyright (c) 2016 The Rust Project Developers
 tiny-skia-path@0.12.0 - BSD-3-Clause - Copyright (c) 2011 Google Inc. All rights reserved. - Copyright (c) 2020 Yevhenii Reizner All rights reserved.
 tiny-skia@0.12.0 - BSD-3-Clause - Copyright (c) 2011 Google Inc. All rights reserved. - Copyright (c) 2020 Yevhenii Reizner All rights reserved.
@@ -1163,7 +1167,7 @@ tiny_pretty@0.2.1 - MIT - Copyright (c) 2023-present Pig Fang
 tiny_pretty@0.4.5 - MIT - Copyright (c) 2023-present Pig Fang
 tinystr@0.8.5 - Unicode-3.0 - COPYRIGHT AND PERMISSION NOTICE - Copyright © 2020-2024 Unicode, Inc.
 tokio-macros@2.7.2 - MIT - Copyright (c) 2019 Yoshua Wuyts - Copyright (c) Tokio Contributors
-tokio@1.54.2 - MIT - Copyright (c) Tokio Contributors
+tokio@1.55.0 - MIT - Copyright (c) Tokio Contributors
 tracing-attributes@0.1.32 - MIT - Copyright (c) 2019 Tokio Contributors
 tracing-core@0.1.37 - MIT - Copyright (c) 2019 Tokio Contributors
 tracing-serde@0.2.1 - MIT - Copyright (c) 2019 Tokio Contributors
@@ -1182,44 +1186,46 @@ unicode-segmentation@1.14.0 - MIT OR Apache-2.0 - Copyright (c) 2015 The Rust Pr
 unicode-width@0.2.3 - MIT OR Apache-2.0 - Copyright (c) 2015 The Rust Project Developers
 unicode-xid@0.2.6 - MIT OR Apache-2.0 - Copyright (c) 2015 The Rust Project Developers
 untrusted@0.9.0 - ISC - Copyright 2015-2016 Brian Smith.
-ureq-proto@0.7.2 - MIT OR Apache-2.0 - Copyright 2022 Martin Algesten
-ureq@3.6.0 - MIT OR Apache-2.0 - Copyright (c) 2019 Martin Algesten
+ureq-proto@0.7.3 - MIT OR Apache-2.0 - Copyright 2022 Martin Algesten
+ureq@3.6.1 - MIT OR Apache-2.0 - Copyright (c) 2019 Martin Algesten
 url@2.5.9 - MIT OR Apache-2.0 - Copyright (c) 2013-2025 The rust-url developers
 usvg@0.51.0 - Apache-2.0 OR MIT - Copyright 2017 the Resvg Authors
 utf8-zero@0.8.1 - MIT OR Apache-2.0 - authors: Simon Sapin <simon.sapin@exyr.org>, Martin Algesten <martin@algesten.se>
 utf8_iter@1.1.0 - Apache-2.0 OR MIT - Copyright Mozilla Foundation
 utf_types@1.0.0 - Apache-2.0 OR MIT - Copyright Mozilla Foundation
-uuid@1.29.3 - Apache-2.0 OR MIT - Copyright (c) 2014 The Rust Project Developers - Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
+uuid@1.30.0 - Apache-2.0 OR MIT - Copyright (c) 2014 The Rust Project Developers - Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
 valuable@0.1.1 - MIT
 value-trait@0.12.3 - Apache-2.0/MIT - authors: Heinz N. Gies <heinz@licenser.net>
-vfs@0.13.0 - Apache-2.0 - Copyright 2020 Manuel Woelker
 vsimd@0.8.0 - MIT
 walkdir@2.5.1 - Unlicense/MIT - Copyright (c) 2015 Andrew Gallant
 wasi@0.11.1+wasi-snapshot-preview1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT - authors: The Cranelift Project Developers
-wasm-bindgen-macro-support@0.2.130 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
-wasm-bindgen-macro@0.2.130 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
-wasm-bindgen-shared@0.2.130 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
-wasm-bindgen@0.2.130 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
+wasm-bindgen-macro-support@0.2.131 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
+wasm-bindgen-macro@0.2.131 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
+wasm-bindgen-shared@0.2.131 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
+wasm-bindgen@0.2.131 - MIT OR Apache-2.0 - Copyright (c) 2014 Alex Crichton
 webpki-root-certs@1.0.12 - CDLA-Permissive-2.0
+webpki-roots@1.0.12 - CDLA-Permissive-2.0
 weezl@0.1.12 - MIT OR Apache-2.0 - Copyright (c) HeroicKatora 2020
 winapi-util@0.1.11 - Unlicense OR MIT - Copyright (c) 2017 Andrew Gallant
-windows-collections@0.3.2 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows-core@0.62.2 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows-future@0.3.2 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows-implement@0.60.2 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows-interface@0.59.3 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-collections@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-core@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-future@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-implement@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-interface@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows-link@0.100.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows-link@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows-link@0.2.1 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows-numerics@0.3.1 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows-result@0.4.1 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows-strings@0.5.1 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-numerics@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-reference@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-result@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-strings@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows-sys@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows-sys@0.52.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows-sys@0.61.2 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows-targets@0.52.6 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows-threading@0.2.1 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
-windows@0.62.2 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-threading@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows-time@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
+windows@0.101.0 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows_aarch64_gnullvm@0.52.6 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows_aarch64_msvc@0.52.6 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
 windows_i686_gnu@0.52.6 - MIT OR Apache-2.0 - Copyright (c) Microsoft Corporation.
@@ -1243,11 +1249,11 @@ zeroize_derive@1.5.0 - Apache-2.0 OR MIT - Copyright (c) 2019-2026 The RustCrypt
 zerotrie@0.2.5 - Unicode-3.0 - COPYRIGHT AND PERMISSION NOTICE - Copyright © 2020-2024 Unicode, Inc.
 zerovec-derive@0.11.7 - Unicode-3.0 - COPYRIGHT AND PERMISSION NOTICE - Copyright © 2020-2024 Unicode, Inc.
 zerovec@0.11.9 - Unicode-3.0 - COPYRIGHT AND PERMISSION NOTICE - Copyright © 2020-2024 Unicode, Inc.
-zip@9.10.0 - MIT - Copyright (c) 2014 Mathijs van de Nes
+zip@9.10.1 - MIT - Copyright (c) 2014 Mathijs van de Nes
 zlib-rs@0.6.10 - Zlib - (C) 2024 Trifecta Tech Foundation
 zmij@1.0.23 - MIT - authors: David Tolnay <dtolnay@gmail.com>
 zmij_ecma@1.0.23 - MIT - authors: David Tolnay <dtolnay@gmail.com>, magic-akari <akari.ccino@gmail.com>
 zopfli@0.8.4 - Apache-2.0 - Copyright 2011 Google Inc.
-zune-core@0.5.5 - MIT OR Apache-2.0 OR Zlib - Copyright (c) zune-image developers
-zune-jpeg@0.5.17 - MIT OR Apache-2.0 OR Zlib - Copyright (c) zune-image developers
+zune-core@0.5.6 - MIT OR Apache-2.0 OR Zlib - Copyright (c) zune-image developers
+zune-jpeg@0.5.19 - MIT OR Apache-2.0 OR Zlib - Copyright (c) zune-image developers
 ```

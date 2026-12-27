@@ -34,6 +34,9 @@ and imp never starts a subprocess for its own toolchain.
   covers the mocks of `imp start`, see `dev-server-mocks.md`, and the application map of
   `imp map`, see `application-map.md`. Such code has the language and `console`, and the mocks also
   get timers. It has no DOM and no network.
+- **`aws-lc-rs` is the one crypto library.** It does the TLS of `ureq`, checks the registry
+  signatures of `imp install` and gives random numbers. It is the default of `rustls`, and it has
+  post-quantum key exchange. `ring` is smaller, but it has none, and `rustls` deprecated its support.
 - **The binary embeds its assets at compile time.** `cli/build.rs` lists the library in `lib/src`,
   the skills, the browser modules in `cli/js`, the templates, the vendored browser driver and the
   licence files, and `include_bytes!` puts each one in the binary.

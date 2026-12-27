@@ -631,7 +631,7 @@ fn install_checks_a_package_against_its_published_integrity() {
 
 struct Signer {
     key: String,
-    pair: ring::signature::EcdsaKeyPair,
+    pair: aws_lc_rs::signature::EcdsaKeyPair,
 }
 
 const P256_SPKI_PREFIX: [u8; 26] = [
@@ -640,12 +640,11 @@ const P256_SPKI_PREFIX: [u8; 26] = [
 ];
 
 fn signer() -> Signer {
+    use aws_lc_rs::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
     use base64::Engine;
-    use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
-    let random = ring::rand::SystemRandom::new();
+    let random = aws_lc_rs::rand::SystemRandom::new();
     let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &random).unwrap();
-    let pair =
-        EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &random).unwrap();
+    let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref()).unwrap();
     let mut spki = P256_SPKI_PREFIX.to_vec();
     spki.extend_from_slice(pair.public_key().as_ref());
     Signer {
@@ -659,7 +658,7 @@ impl Signer {
         use base64::Engine;
         let signature = self
             .pair
-            .sign(&ring::rand::SystemRandom::new(), message.as_bytes())
+            .sign(&aws_lc_rs::rand::SystemRandom::new(), message.as_bytes())
             .unwrap();
         base64::engine::general_purpose::STANDARD.encode(signature.as_ref())
     }
