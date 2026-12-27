@@ -36,7 +36,8 @@ imp skips an item that the document already contains. You never reference the li
   rejection to the terminal as a `[BROWSER:*]` line.
 - **Network telemetry.** A service worker at root scope reports every request as
   `[HTTP] METHOD url -> status ms`. This covers `fetch`, XHR, images, scripts and navigations. A
-  `/@imp/` request passes through. When `imp.json` names a `serviceWorker`, imp registers no worker
+  `/@imp/` request passes through. A project file that loads without a problem is in `imp logs`
+  only, not in the terminal. When `imp.json` names a `serviceWorker`, imp registers no worker
   of its own. Your worker gets the same telemetry when it calls `startDevMode()`, see
   [service-worker](service-worker.md).
 - **The PWA manifest and icons**, generated while the server runs, when `imp.json` has a `pwa`
@@ -72,8 +73,9 @@ prints `[INFO] mocks - N file(s) from mocks/ answering requests`. See [mocks](mo
 
 ## `imp logs` - how to read the browser from the terminal
 
-imp keeps everything that it prints as a log of the session, one entry per line. `imp logs` prints
-it. The log holds the browser console, the errors, the network lines and imp's own status lines.
+imp keeps a log of the session, one entry per line. `imp logs` prints it. The log holds the browser
+console, the errors, the network lines and imp's own status lines. It also holds each loaded project
+file, which the terminal leaves out.
 Each entry starts with the UTC time at which imp wrote it:
 `2026-10-27T13:44:23.300Z [INFO] imp start serving index.html`. The terminal shows no time.
 **This is the main debugging surface for an agent.** Drive the app, then search the log. You do not

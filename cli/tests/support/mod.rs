@@ -5,8 +5,8 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 pub mod worker;
@@ -266,7 +266,15 @@ pub fn has_browser() -> bool {
 pub struct Server {
     pub port: u16,
     pub banner: String,
+    output: Arc<Mutex<String>>,
     child: Child,
+}
+
+impl Server {
+    pub fn output(&self) -> String {
+        ANSI.replace_all(&self.output.lock().unwrap(), "")
+            .into_owned()
+    }
 }
 
 impl Drop for Server {
@@ -296,9 +304,12 @@ pub fn start_server(cwd: &Path, extra: &[&str], command: &[&str]) -> Server {
         }
         banner.push_str(&line);
     }
+    let output = Arc::new(Mutex::new(String::new()));
+    let printed = output.clone();
     std::thread::spawn(move || {
-        let mut sink = Vec::new();
-        let _ = reader.read_to_end(&mut sink);
+        for line in reader.lines().map_while(Result::ok) {
+            printed.lock().unwrap().push_str(&format!("{line}\n"));
+        }
     });
     let plain = ANSI.replace_all(&banner, "").into_owned();
     let port = Regex::new(r"localhost:(\d+)/")
@@ -309,6 +320,7 @@ pub fn start_server(cwd: &Path, extra: &[&str], command: &[&str]) -> Server {
     Server {
         port,
         banner: plain,
+        output,
         child,
     }
 }

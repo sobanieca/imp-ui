@@ -387,9 +387,13 @@ path. imp skips the injection for a document that already contains the item:
 - **Network telemetry.** A service worker, registered at root scope, intercepts _every_ kind of
   request. That covers `fetch`, `XMLHttpRequest`, an image, a script and a navigation. It reports
   each one as `[HTTP] METHOD url -> status ms`. imp passes a request under `/@imp/` through without
-  a change.
+  a change. The terminal leaves out a file of your project that loads without a problem, such as a
+  module, a font or an image. One page can load a hundred of them, and they would hide the lines you
+  look for. The terminal shows every page, API call, mocked request, request to another origin and
+  failed request.
 
-imp **also keeps everything that `imp start` prints as a log of the session**, one entry per line.
+imp **also keeps a log of the session**, one entry per line. The log holds everything that
+`imp start` prints, and each loaded file that the terminal leaves out.
 That covers the browser console, the error telemetry, the analytics records, the network telemetry
 and the status lines of imp. **[`imp logs`](#imp-logs)** prints that log, so you do not have to
 watch the terminal to see what happened. This is what makes the development session readable for an
@@ -407,7 +411,7 @@ without a limit. To raise or lower the cap, set **`maxLogEntries`** in `imp.json
 ```
 
 Each entry in the log starts with the time at which imp wrote it, in UTC, to the millisecond. The
-terminal shows the same lines without the time:
+terminal shows its lines without the time:
 
 ```
 2026-10-27T13:44:23.300Z [INFO] imp start serving index.html
@@ -1993,9 +1997,10 @@ synchronize.
 imp logs [-n <count>] [-f]
 ```
 
-`imp logs` prints the log of the current dev server session, one entry per line. It is everything
-that `imp start` or `imp preview` printed since it started: the browser console, the errors, each
-request with its status, and the status lines of imp. See
+`imp logs` prints the log of the current dev server session, one entry per line. It holds the
+browser console, the errors, each request with its status, and the status lines of imp. That
+includes each project file that loaded, which the terminal of `imp start` and `imp preview` leaves
+out. See
 **[Console and error telemetry](#imp-start)** for what each prefix means. Each entry starts with
 the UTC time at which imp wrote it, such as `2026-10-27T13:44:23.300Z`. The output is the log as it
 is, with no colour and no header, so the command composes with the tools that you already use:

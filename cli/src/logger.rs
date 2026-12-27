@@ -29,6 +29,10 @@ fn emit(to_stderr: bool, header: String, message: &str) {
     } else {
         println!("{line}");
     }
+    record(&line);
+}
+
+fn record(line: &str) {
     let sinks: Vec<Sink> = SINKS
         .lock()
         .unwrap()
@@ -36,7 +40,7 @@ fn emit(to_stderr: bool, header: String, message: &str) {
         .map(|(_, sink)| sink.clone())
         .collect();
     if !sinks.is_empty() {
-        let plain = strip_ansi(&line);
+        let plain = strip_ansi(line);
         for sink in sinks {
             sink(&plain);
         }
@@ -57,6 +61,9 @@ pub fn debug(message: &str) {
 }
 pub fn http(message: &str) {
     emit(false, blue("[HTTP]"), message);
+}
+pub fn http_to_log_only(message: &str) {
+    record(&format!("[HTTP] {message}"));
 }
 pub fn browser(level: &str, message: &str) {
     let header = format!("[BROWSER:{level}]");

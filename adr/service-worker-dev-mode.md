@@ -32,6 +32,12 @@ itself.
   flag for it. The bundle starts with the values of the selected environment, as the page does, so
   `env` from `imp` works in the worker. An app gates the call on an environment value. The docs say
   why: a production worker with the call would report to a dev server that is not there.
+- **The terminal leaves out a project file that loads.** The page loads each module on its own, so
+  one page load reports tens of files. The worker reports every request, and the dev server writes
+  each one to the session log. It prints no line for a successful, unmocked `GET` of a file that
+  exists in the project. A page, an API call, a mocked request, another origin and a failure always
+  print. There is no option for it, because `imp logs -f` shows the whole log. `imp test` has no
+  session log, so it prints every request.
 - **The worker carries no mock code.** When mocking is on, the dev server starts the worker script
   with the path of the mock endpoint, before the worker bundle. So `startDevMode()` knows the
   endpoint whatever the order of the statements in the worker. The mocks run in the dev server

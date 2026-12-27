@@ -393,7 +393,7 @@ pub fn report_mocks(state: &MockState, root: &Path, directory: &Path) {
     }
 }
 
-fn print_entry(entry: &Value) {
+fn print_entry(entry: &Value, routine: bool) {
     let text = |key: &str| {
         entry
             .get(key)
@@ -420,12 +420,17 @@ fn print_entry(entry: &Value) {
                 .map(|mock| dim(format!(" (mock: {mock})")))
                 .unwrap_or_default();
             let ms = entry.get("ms").map(|ms| ms.to_string()).unwrap_or_default();
-            logger::http(&format!(
+            let line = format!(
                 "{} {} -> {status} {}{from}",
                 text("method"),
                 text("url"),
                 dim(format!("{ms}ms"))
-            ));
+            );
+            if routine {
+                logger::http_to_log_only(&line);
+            } else {
+                logger::http(&line);
+            }
         }
         _ => {}
     }
@@ -720,6 +725,32 @@ impl Handler {
         serve_from_dir(&self.app.root, path, Some(&self.app.head_injection))
     }
 
+    fn is_loaded_file(&self, entry: &Value, host: &str) -> bool {
+        let text = |key: &str| entry.get(key).and_then(Value::as_str);
+        let loaded = text("type") == Some("net")
+            && text("method") == Some("GET")
+            && text("error").is_none()
+            && text("mock").is_none()
+            && entry
+                .get("status")
+                .and_then(Value::as_u64)
+                .is_some_and(|status| (200..400).contains(&status));
+        let Some((authority, rest)) = text("url")
+            .and_then(|url| url.split_once("://"))
+            .and_then(|(_, address)| address.split_once('/'))
+        else {
+            return false;
+        };
+        let path = rest.split(['?', '#']).next().unwrap_or("");
+        loaded
+            && authority == host
+            && !path.is_empty()
+            && !path.ends_with('/')
+            && [&self.app.public_dir, &self.app.root]
+                .iter()
+                .any(|dir| resolve_within_root(dir, path).is_some_and(|(_, file)| file.is_file()))
+    }
+
     fn serve_worker(&self) -> Response {
         let worker = self.app.worker.build();
         if let Some(declared) = &self.app.service_worker {
@@ -788,7 +819,9 @@ impl Handler {
         if path == LOG_ENDPOINT && request.method == "POST" {
             if let Some(Value::Array(entries)) = request.json() {
                 for entry in &entries {
-                    print_entry(entry);
+                    let routine =
+                        self.recent_log.is_some() && self.is_loaded_file(entry, &request.host());
+                    print_entry(entry, routine);
                 }
             }
             return Response::text(200, "ok");

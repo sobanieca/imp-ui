@@ -998,3 +998,66 @@ fn the_dev_server_serves_a_file_and_a_folder_with_a_non_ascii_name() {
         format!("the folder redirects to {location}"),
     );
 }
+
+#[test]
+fn a_loaded_project_file_goes_to_the_log_and_not_to_the_terminal() {
+    let dir = TempDir::new();
+    write(&dir.join("index.html"), "<!doctype html><title>app</title>");
+    write(&dir.join("src/main.js"), "export {}\n");
+    write(&dir.join("public/logo.svg"), "<svg/>\n");
+    let server = start_dev(&dir.path, &[]);
+    let own = format!("http://localhost:{}", server.port);
+    let net = |method: &str, url: &str, status: u16| json!({ "type": "net", "method": method, "url": url, "status": status, "ms": 1 });
+    let mut mocked = net("GET", &format!("{own}/src/main.js?mocked"), 200);
+    mocked["mock"] = json!("mocks/main.mock.js #1");
+    let quiet = [
+        net("GET", &format!("{own}/src/main.js"), 200),
+        net("GET", &format!("{own}/src/main.js?v=1"), 200),
+        net("GET", &format!("{own}/logo.svg"), 200),
+    ];
+    let shown = [
+        net("GET", &format!("{own}/"), 200),
+        net("GET", &format!("{own}/projects"), 200),
+        net("GET", &format!("{own}/src/missing.js"), 404),
+        net("GET", &format!("{own}/src/main.js?failed"), 500),
+        net("POST", &format!("{own}/src/main.js"), 200),
+        net("GET", &format!("{own}/api/todos"), 200),
+        net("GET", "https://api.example.com/src/main.js", 200),
+        mocked,
+        json!({ "type": "console", "level": "log", "text": "last" }),
+    ];
+    let entries: Vec<&Value> = quiet.iter().chain(&shown).collect();
+    let answer = http(
+        server.port,
+        "POST",
+        "/@imp/log",
+        &[("origin", &own), ("content-type", "application/json")],
+        Some(json!(entries).to_string().as_bytes()),
+    );
+    assert_eq!(answer.status, 200);
+    check(
+        wait_for(
+            || server.output().contains("[BROWSER:log] last"),
+            Duration::from_secs(10),
+        ),
+        "the server prints the console entry",
+    );
+    let lines_of = |text: &str, entry: &Value| {
+        let request = format!(
+            "[HTTP] {} {} -> ",
+            entry["method"].as_str().unwrap_or(""),
+            entry["url"].as_str().unwrap_or("")
+        );
+        text.lines().filter(|line| line.contains(&request)).count()
+    };
+    let terminal = server.output();
+    let log = run_imp(&["logs"], &dir.path).stdout;
+    for entry in &quiet {
+        assert_eq!(lines_of(&terminal, entry), 0, "{entry} in:\n{terminal}");
+        assert_eq!(lines_of(&log, entry), 1, "{entry} in:\n{log}");
+    }
+    for entry in shown.iter().filter(|entry| entry["type"] == "net") {
+        assert_eq!(lines_of(&terminal, entry), 1, "{entry} in:\n{terminal}");
+        assert_eq!(lines_of(&log, entry), 1, "{entry} in:\n{log}");
+    }
+}
