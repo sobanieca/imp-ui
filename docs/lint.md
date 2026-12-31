@@ -720,6 +720,7 @@ imp finds the starting points for you:
 - every `*.test.js` and `*.spec.js` test, every `*.preview.js` preview, and every `*.mock.js` mock;
 - every module that `imp.json` gives to `imp preview`: the `preview.themes`, `preview.translations`
   and `preview.groups` files;
+- the service worker that `serviceWorker` names in `imp.json`;
 - every script under `public/`. This ships without a change, and anything can load it;
 - anything you list in `publicExports`, described below.
 

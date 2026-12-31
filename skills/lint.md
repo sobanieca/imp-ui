@@ -91,6 +91,7 @@ points are these:
 - any `<script src>` in an HTML page, both module and classic, and any inline module block;
 - every `*.test.js`, `*.spec.js`, `*.preview.js` and `*.mock.js` file;
 - the modules that `preview.themes`, `preview.translations` and `preview.groups` name in `imp.json`;
+- the service worker that `serviceWorker` names in `imp.json`;
 - every script under `public/`;
 - every `publicExports` entry.
 

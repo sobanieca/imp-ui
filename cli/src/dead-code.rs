@@ -1,5 +1,5 @@
 use crate::bundler::resolve_module_file;
-use crate::config::{Config, get_path, get_strings, public_directory};
+use crate::config::{Config, get_path, get_str, get_strings, public_directory};
 use crate::html_document::{is_javascript_type, is_local_script_source, is_module_type, read_html};
 use crate::lint_support::{binding_names, line_column, parse};
 use crate::paths::{normalize, relative_posix};
@@ -217,7 +217,7 @@ fn is_relative(specifier: &str) -> bool {
     specifier.starts_with("./") || specifier.starts_with("../")
 }
 
-fn preview_modules(config: &Config) -> Vec<String> {
+fn config_modules(config: &Config) -> Vec<String> {
     let mut modules = get_strings(config, &["preview", "themes"]);
     if let Some(translations) =
         get_path(config, &["preview", "translations"]).and_then(Value::as_object)
@@ -231,6 +231,7 @@ fn preview_modules(config: &Config) -> Vec<String> {
     if let Some(groups) = get_path(config, &["preview", "groups"]).and_then(Value::as_str) {
         modules.push(groups.to_string());
     }
+    modules.extend(get_str(config, &["serviceWorker"]).map(String::from));
     modules
 }
 
@@ -323,7 +324,7 @@ pub fn report_dead_code(root: &Path, config: &Config, config_name: &str) -> Resu
         }
         modules.insert(file.clone(), record);
     }
-    for path in preview_modules(config) {
+    for path in config_modules(config) {
         if let Some(target) = resolve_module_file(&normalize(&project_root.join(path)))
             && modules.contains_key(&target)
         {

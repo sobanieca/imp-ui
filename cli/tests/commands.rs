@@ -974,6 +974,38 @@ fn lint_file_size_limit() {
 }
 
 #[test]
+fn lint_dead_code_service_worker() {
+    let dir = TempDir::new();
+    write(
+        &dir.join("index.html"),
+        "<!doctype html>\n<script type=\"module\" src=\"/src/app.js\"></script>\n",
+    );
+    write(&dir.join("src/app.js"), "console.log('ok')\n");
+    write(
+        &dir.join("src/sw.js"),
+        "import { cacheName } from './offline.js'\n\nself.addEventListener('install', () => caches.open(cacheName))\n",
+    );
+    write(
+        &dir.join("src/offline.js"),
+        "export const cacheName = 'app'\n",
+    );
+    let undeclared = run_imp(&["lint"], &dir.path);
+    write(
+        &dir.join("imp.json"),
+        "{ \"serviceWorker\": \"src/sw.js\" }\n",
+    );
+    let declared = run_imp(&["lint"], &dir.path);
+    assert_snapshot(
+        "lint-dead-code-service-worker",
+        &format!(
+            "--- undeclared ---\n{}\n--- serviceWorker ---\n{}",
+            transcript("imp lint  (cwd: <tmp>)", &undeclared),
+            transcript("imp lint  (cwd: <tmp>)", &declared)
+        ),
+    );
+}
+
+#[test]
 fn lint_dead_code_escape_hatches() {
     let dir = TempDir::new();
     write(

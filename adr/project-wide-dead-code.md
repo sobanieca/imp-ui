@@ -26,12 +26,13 @@ walks the AST, and there is no second parser. It resolves a relative specifier w
 resolution of imp. It then walks the graph, from the starting points that it discovers. The starting
 points are these. Every `<script>` tag in an HTML page. Every `*.test.js`, `*.spec.js`,
 `*.preview.js` and `*.mock.js` file. The modules that `preview.themes`, `preview.translations` and
-`preview.groups` name in `imp.json`. Every script under `public/`. Every entry of
-`lint.publicExports` in `imp.json`. A preview module is a starting point because nothing in the app
-imports a groups module, and `imp preview` bundles it. A script under `public/` ships without a
-change, so anything can load it. imp skips the pass completely for a project with no starting point.
-The pass always reads the whole project, also when you give paths, because reachability is not a
-fact about one file.
+`preview.groups` name in `imp.json`. The service worker that `serviceWorker` names there. Every
+script under `public/`. Every entry of `lint.publicExports` in `imp.json`. A preview module is a
+starting point because nothing in the app imports a groups module, and `imp preview` bundles it. The
+service worker is one because the browser registers it by its URL, and no module imports it. A
+script under `public/` ships without a change, so anything can load it. imp skips the pass
+completely for a project with no starting point. The pass always reads the whole project, also when
+you give paths, because reachability is not a fact about one file.
 
 The walk decides reachability and usage together. An import counts as a reference only when a
 starting point reaches the importing module. That is what makes the two findings consistent with
