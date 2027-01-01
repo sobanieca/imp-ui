@@ -70,8 +70,11 @@ fn release_asset_url(version: &str) -> Result<String> {
 }
 
 fn read_pin(start: &Path) -> Option<String> {
-    let found = find_config_file(start)?;
-    let text = std::fs::read_to_string(found.path).ok()?;
+    pin_in(&find_config_file(start)?.path)
+}
+
+fn pin_in(config_file: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(config_file).ok()?;
     try_parse_config(&text)?
         .get("version")?
         .as_str()
@@ -355,14 +358,7 @@ impl Releases<'_> {
                 "imp {target} downloaded - no imp.json or imp.jsonc found, so no project pin was written"
             ));
         };
-        let previous = std::fs::read_to_string(&pin_path)
-            .ok()
-            .and_then(|text| try_parse_config(&text))
-            .and_then(|config| {
-                config
-                    .get("version")
-                    .and_then(|value| value.as_str().map(String::from))
-            });
+        let previous = pin_in(&pin_path);
         update_config_file(
             &pin_path,
             &[ConfigChange {
@@ -442,30 +438,33 @@ pub fn update(root: &Path, check: bool, requested: Option<String>) -> Result<()>
         Some(version) => version,
         None => releases.resolve_latest_version(None)?,
     };
+    let previous = find_pin_target(root)
+        .and_then(|path| pin_in(&path))
+        .unwrap_or_else(|| VERSION.to_string());
     println!("{}", releases.update(root, check, Some(target.clone()))?);
-    if !check {
-        refresh_skills(&releases, &target);
+    // The changelog and the skill text are part of each imp version, so the version that is now
+    // pinned prints the one and rewrites the other. A version older than this one may not know
+    // these commands.
+    if check || is_newer(VERSION, &target) {
+        return Ok(());
+    }
+    if is_newer(&target, &previous) && !run_version(&releases, &target, &["changelog", &previous]) {
+        eprintln!("cannot print the changes - run imp changelog {previous}");
+    }
+    if !run_version(&releases, &target, &["skill", "--refresh"]) {
+        eprintln!("cannot update the skills - run imp skill --init again");
     }
     Ok(())
 }
 
-/// The skill text is part of each imp version, so the version that `imp
-/// update` pins rewrites the skills written by `imp skill --init`. A version
-/// older than this one may not know `skill --refresh`, so an update to it
-/// leaves the skills as they are.
-fn refresh_skills(releases: &Releases, target: &str) {
-    if is_newer(VERSION, target) {
-        return;
-    }
-    let status = releases.ensure_version(target).and_then(|binary| {
+fn run_version(releases: &Releases, version: &str, args: &[&str]) -> bool {
+    let status = releases.ensure_version(version).and_then(|binary| {
         Ok(std::process::Command::new(binary)
-            .args(["skill", "--refresh"])
+            .args(args)
             .env(DELEGATED_ENV, "1")
             .status()?)
     });
-    if !status.is_ok_and(|status| status.success()) {
-        eprintln!("cannot update the skills - run imp skill --init again");
-    }
+    status.is_ok_and(|status| status.success())
 }
 
 pub fn ensure_version(version: &str) -> Result<PathBuf> {

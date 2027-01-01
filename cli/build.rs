@@ -10,7 +10,7 @@ const EMBEDDED_TREES: &[(&str, &[&str])] = &[
     ("cli/vendor", &[]),
 ];
 
-const EMBEDDED_FILES: &[&str] = &["THIRD-PARTY-LICENSES.md", "LICENSE"];
+const EMBEDDED_FILES: &[&str] = &["THIRD-PARTY-LICENSES.md", "LICENSE", "CHANGELOG.md"];
 
 fn collect(root: &Path, relative: &str, skipped: &[&str], into: &mut Vec<String>) {
     let directory = root.join(relative);

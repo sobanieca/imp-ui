@@ -52,7 +52,7 @@ WORKING IN AN IMP PROJECT
   fmt                  formatting every file type in the project with one command
   resize               downscaling an oversized PNG or JPEG asset in place
   skill                reading these manuals, and writing a *.skill.md for a component
-  update               pinning the imp version, pruning cached ones, and the license notices
+  update               pinning the imp version, what changed in it, pruning cached ones, and the license notices
 
 STANDARD COMPONENTS - imported from 'imp/std' | read: imp skill std/button
   std/button           button - the standard button, rendered as a real `<button>`

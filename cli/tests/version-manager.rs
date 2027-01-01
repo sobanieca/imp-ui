@@ -361,3 +361,65 @@ fn the_update_notice_never_asks_github_when_the_check_is_turned_off() {
         format!("unexpected requests {:?}", recorder.requests.borrow()),
     );
 }
+
+#[test]
+#[cfg(unix)]
+fn update_runs_the_changelog_of_the_new_version_from_the_old_pin() {
+    let dir = TempDir::new();
+    let cache = dir.join("cache");
+    let project = dir.join("project");
+    let install = |version: &str| {
+        let fake = cache.join(format!("versions/{version}/{EXECUTABLE}"));
+        write(&fake, "#!/bin/sh\necho \"ran: $*\"\n");
+        imp::version_manager::make_executable(&fake);
+    };
+    install("999.0.0");
+    install("0.0.2");
+    let update = |from: &str, to: &str| {
+        write(
+            &project.join("imp.json"),
+            &format!("{{ \"version\": \"{from}\" }}\n"),
+        );
+        let output = imp_command(&project)
+            .args(["update", to])
+            .env("IMP_CACHE_DIR", &cache)
+            .env("IMP_DELEGATED", "1")
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    let forward = update("0.1.20", "999.0.0");
+    check(
+        forward.contains("imp updated 0.1.20 -> 999.0.0")
+            && forward.ends_with("ran: changelog 0.1.20\nran: skill --refresh\n"),
+        format!("unexpected output {forward}"),
+    );
+    let same = update("999.0.0", "999.0.0");
+    check(
+        !same.contains("changelog"),
+        format!("an update to the same version printed changes: {same}"),
+    );
+    let back = update("0.1.20", "0.0.2");
+    check(
+        !back.contains("ran:"),
+        format!("an update to an older version ran it: {back}"),
+    );
+}
+
+#[test]
+fn changelog_prints_the_changes_after_a_version() {
+    let dir = TempDir::new();
+    let since = run_imp(&["changelog", "0.1.15"], &dir.path);
+    check(
+        since.code == 0
+            && since.stdout.starts_with("changes after imp 0.1.15 - ")
+            && since.stdout.contains("\n## 0.1.16\n")
+            && !since.stdout.contains("\n## 0.1.15\n"),
+        format!("unexpected output {}", since.stdout),
+    );
+    let range = run_imp(&["changelog", "^0.1.15"], &dir.path);
+    check(
+        range.code == 1 && range.stderr.contains("is not an exact imp version"),
+        format!("unexpected output {} {}", range.stdout, range.stderr),
+    );
+}

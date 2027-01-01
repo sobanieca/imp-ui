@@ -100,6 +100,8 @@ USAGE
                                         home folder), or else in the home folder
   imp update [version] [--check]        update to the latest release (or a given version) and
                                         pin it in imp.json (--check only reports if one is available)
+  imp changelog [version]               print what changed in imp after that version, the
+                                        breaking changes marked (no version: every release)
   imp prune                             delete cached imp versions unused for 30+ days
   imp licenses                          print third-party license notices for the bundled tools
   imp --version                         print the imp version this binary runs

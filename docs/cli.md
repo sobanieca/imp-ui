@@ -100,6 +100,7 @@ imp skill [...subject]                print imp's manual for a subject, for an A
                                       read (no subject: the index of every subject)
 imp skill --init                      create the /imp skill for Claude Code, Codex and Cursor
 imp update [version] [--check]        update to the latest release and pin it in imp.json
+imp changelog [version]               print what changed in imp after that version
 imp prune                             delete cached imp versions unused for 30+ days
 imp licenses                          print third-party license notices for bundled tools
 imp --version                         print the version this binary runs
@@ -2283,8 +2284,9 @@ never a range. That is what makes it reproducible.
 
 - **`imp update`** resolves the latest published release, downloads it, and writes it into the
   `"version"` field of `imp.json`. It searches upward from the current directory for the project, so
-  it works from any subdirectory, and prefers the `imp.json` at your repository root. It prints what
-  changed, for example `imp updated 1.2.3 -> 1.3.0`, and the skills that it rewrote (see
+  it works from any subdirectory, and prefers the `imp.json` at your repository root. It prints the
+  move of the pin, for example `imp updated 1.2.3 -> 1.3.0`, the changes in between (see
+  [`imp changelog`](#imp-changelog---what-changed-in-imp)), and the skills that it rewrote (see
   [`imp skill --init`](#imp-skill---init---the-imp-skill-for-your-agent)). The next command that you
   run uses the new version. When the project has no `imp.json`, imp still downloads and caches the release, and
   writes no pin.
@@ -2324,6 +2326,33 @@ From version `1.0.0`, imp follows semantic versioning:
   your app.
 - An exit code, a file that imp writes, and a machine format such as `--json` are stable in the same
   way. The wording of a message for a person can change in any version.
+
+## `imp changelog` - what changed in imp
+
+```
+imp changelog [version]
+```
+
+`imp changelog 1.2.0` prints the changes of every release after `1.2.0`, the newest first, up to the
+version that runs. The first line says how many of them are breaking. With no version, imp prints
+the changes of every release.
+
+`imp update` prints the same text for the versions between the old pin and the new one. So you, or
+your AI agent, see at once which prop, export or config key has a new name:
+
+```
+imp updated 0.1.15 -> 0.1.16 (pinned in /home/ada/shop/imp.json)
+changes after imp 0.1.15 - 1 is breaking: change the app for it, then run imp lint and imp test
+
+## 0.1.16
+
+- **Breaking:** `textField`: the type `'password'` and the prop `secret` are removed. Write
+  `type: 'secret'` in place of both. ...
+- `textField`: `copy: true` joins a copy button to the control.
+```
+
+An entry that starts with **Breaking** needs a change in an app that uses the named part. Every other
+entry is a new feature or a fix.
 
 ## `imp prune` - reclaim disk space
 

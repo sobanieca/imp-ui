@@ -11,6 +11,7 @@ pub mod bundler;
 #[path = "cache-dir.rs"]
 pub mod cache_dir;
 pub mod cdp;
+pub mod changelog;
 pub mod cli;
 pub mod colors;
 #[path = "component-props.rs"]

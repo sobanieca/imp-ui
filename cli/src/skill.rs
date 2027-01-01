@@ -297,8 +297,8 @@ pub const SKILLS: &[Skill] = &[
     Skill {
         name: "update",
         group: "toolkit",
-        aliases: &["version", "pin", "prune", "licenses"],
-        summary: "pinning the imp version, pruning cached ones, and the license notices",
+        aliases: &["version", "pin", "changelog", "prune", "licenses"],
+        summary: "pinning the imp version, what changed in it, pruning cached ones, and the license notices",
     },
 ];
 

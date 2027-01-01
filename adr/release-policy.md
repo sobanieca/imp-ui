@@ -14,7 +14,8 @@ changes. It must end at a stated point, or no team can depend on imp.
 ## Decision
 
 **Before 1.0.0, imp gives no stability guarantee.** Any release can rename or remove an export, a
-config key, a command or an output format. The docs say that imp is not released yet.
+config key, a command or an output format. The docs say that imp is not released yet. The changelog
+marks each such change as breaking, see `changelog.md`.
 
 **From 1.0.0, imp follows semantic versioning.**
 

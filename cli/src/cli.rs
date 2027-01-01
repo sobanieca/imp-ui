@@ -196,6 +196,15 @@ pub fn run(args: &[String]) -> Result<i32> {
             crate::version_manager::update(&cwd(), has(rest, "--check"), requested)?;
         }
         "prune" => crate::version_manager::prune()?,
+        "changelog" => {
+            let from = positional(rest).first().cloned();
+            if let Some(version) = &from
+                && !crate::specifiers::EXACT_VERSION.is_match(version)
+            {
+                bail!("'{version}' is not an exact imp version - expected a version like '1.2.3'");
+            }
+            println!("{}", crate::changelog::changelog(from.as_deref()));
+        }
         "init" => {
             let dir = positional(&without(rest, &["--pwa"])).first().cloned();
             crate::init::init(&cwd(), dir, has(rest, "--pwa"), font_flag(rest)?)?;

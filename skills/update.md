@@ -1,9 +1,10 @@
-# update - pinning the imp version, and reclaiming disk
+# update - pinning the imp version, what changed in it, and reclaiming disk
 
 ```
 imp update            resolve the latest release, download it, pin it in imp.json
 imp update 1.2.3      pin a specific version instead
 imp update --check    report whether a newer release exists; change nothing
+imp changelog 1.2.0   print what changed after that version; with no version, every release
 imp prune             delete cached versions not run in 30+ days
 imp licenses          print the third-party license notices the binary ships
 ```
@@ -17,10 +18,32 @@ pinned version and hands the run to it. imp fetches the version once and caches 
 is nothing to install per project, and there is no version manager. Every command, such as
 `imp start` and `imp test`, runs the version that the project pins.
 
-`imp update` prints what changed, for example `imp updated 1.2.3 -> 1.3.0`. The next command uses
-the new version. The command searches upward for the project, and prefers the `imp.json` at the
+`imp update` prints the move of the pin, for example `imp updated 1.2.3 -> 1.3.0`. It then prints
+the changes of every version in between. The next command uses the new version. The command searches upward for the project, and prefers the `imp.json` at the
 repository root. So it works from any subdirectory. With no `imp.json`, imp still downloads and
 caches the release, but it writes no pin.
+
+## What changed
+
+The first line counts the breaking changes. Each one starts with **Breaking** and names the old form
+and the new form:
+
+```
+changes after imp 0.1.15 - 1 is breaking: change the app for it, then run imp lint and imp test
+
+## 0.1.16
+
+- **Breaking:** `textField`: the type `'password'` and the prop `secret` are removed. Write ...
+```
+
+Do this after each update:
+
+1. For every **Breaking** entry, search the project for the old name.
+2. Change each use to the new form. Read `imp skill std/<component>` when the entry is not enough.
+3. Run `imp lint`, `imp test --unit` and `imp test --e2e`.
+
+An update to an older version prints no changes. To read the changes again, run
+`imp changelog <old version>`.
 
 ## Rules an agent gets wrong
 
@@ -33,7 +56,8 @@ caches the release, but it writes no pin.
 - **An imp update is not a routine step.** Update when a user asks for it, or when you need a fix
   that a new version contains. Do not update as a reflex before other work. A version change affects
   everyone on the project.
-- **Before 1.0.0 any update can break the app.** Run `imp test` and `imp lint` after it. From 1.0.0,
+- **Before 1.0.0 any update can break the app.** Apply each **Breaking** entry, then run `imp test`
+  and `imp lint`. From 1.0.0,
   imp follows semantic versioning: a break comes in a major version only, and a deprecation warns
   for at least one minor version first. Act on a deprecation warning in the same change.
 - **After an update, exercise the installed components that are built for an imp host.** They run on

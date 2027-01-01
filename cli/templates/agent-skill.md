@@ -26,6 +26,8 @@ memory. Read the manuals that ship with the imp version the project runs.
    project, the scaffolded and the existing alike. Fix every error and every
    warning that `imp lint` reports. Work is not done until both run clean and
    the tests pass (`imp test --unit`, `imp test --e2e`).
+7. After `imp update`, read the changes that it prints. Change the project for
+   every entry marked **Breaking** that names something the project uses.
 
 ## Rules
 

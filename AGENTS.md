@@ -13,18 +13,42 @@ compatibility.** Any part of it can change without notice. A user of an experime
 accepts breaking changes. When a better design shows up, take it in full. Rename or remove an export, change a config key, change what a command prints, or
 change the shape of anything.
 
-- **Never add a compatibility shim, a deprecated alias, a fallback path, or a migration note.** Fix
+- **Never add a compatibility shim, a deprecated alias or a fallback path.** Fix
   every call site in this repo. Update the docs and skills so they describe only the new design.
   Delete the old design.
 - **Never let the old design survive in prose.** Docs, skills and ADRs describe what imp does now.
-  They are not a changelog. They must not say what a key or an export used to be called.
+  They must not say what a key or an export used to be called. `CHANGELOG.md` is the one place that
+  names the old design, see below.
 - **Do not narrate a previous implementation.** A sentence such as "imp used to poll the server" or
   "the widget once read the log through a route" is history with no reader. Delete it. Mention a
   previous approach only when its outcome is the reason for the current decision, and then state the
-  outcome: "a server round-trip per line made the list lag behind the click". A record of what
-  changed is the git history, not a doc or an ADR.
+  outcome: "a server round-trip per line made the list lag behind the click". The record of what
+  changed is `CHANGELOG.md` and the git history, not a doc or an ADR.
 - Reconsider this rule only when the version reaches `1.0.0`. From then on, a breaking change has a
   real cost.
+
+## Changelog - every change that an app can see
+
+**Add an entry to `CHANGELOG.md` in the same commit as the change.** `imp update` prints the entries
+between two versions, see `adr/changelog.md`. The agent of an app reads them to learn which prop,
+export or key has a new name. It has no other source: the docs and the skills describe only the new
+design. A missing entry breaks an app with no explanation.
+
+- **What gets an entry.** Every change that an app, its tests, its build or its author can see: an
+  export, a prop, an event, a slot, a theme token, a message key, a default, a config key, a command,
+  a flag, an output, a lint rule, or a fixed defect. A refactor, a test, CI, the site and an ADR get
+  none.
+- **Mark a break.** Start the entry with `- **Breaking:**` when a correct app, its tests or its build
+  can need a change. That covers a rename, a removal, a changed default, a new shape of a value, and
+  a check that now fails. When you are not sure, mark it.
+- **A breaking entry names the old form and the new form**, in code, and says what to write instead:
+  "`shell`: the prop `tenant` is now `tenantSelector`". Name the component or the module first. A
+  reader must be able to search an app for the old name. For a removal with no replacement, say what
+  to do.
+- **One entry per change**, in one to four lines. Put the breaking entries first in the section.
+- **Write under `## Unreleased`**, at the top of the file. Add that heading when it is missing. The
+  release commit renames it to the version. When a change is later undone or renamed before the
+  release, edit its entry: the section describes the difference between two releases.
 
 ## One native binary
 
@@ -344,7 +368,11 @@ compare the version with the tags (`git tag`):
   `Release <version>`.
 - Change the version in `Cargo.toml`, `Cargo.lock`, `cli/tests/fixtures/map/imp.json` and
   `cli/tests/snapshots/build-app.txt`.
-- When the version has no tag yet, do not increase it again.
+- Rename `## Unreleased` in `CHANGELOG.md` to `## <version>`. First compare the section with
+  `git log v<last version>..HEAD`, and add what is missing. A test fails when the version has no
+  section. A release that changes nothing for an app says so in one entry.
+- When the version has no tag yet, do not increase it again. Move the entries of `## Unreleased` into
+  the section of that version.
 
 ## Prose style - Simplified Technical English
 

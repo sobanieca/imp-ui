@@ -134,6 +134,7 @@ These are the conventions:
 | [agent-skills](agent-skills.md)                                             | imp skill: skills/ + *.skill.md sidecars as agent manuals                                         |
 | [binary-distribution](binary-distribution.md)                               | GitHub Releases for Linux, macOS and Windows, compiled on push                                    |
 | [release-policy](release-policy.md)                                         | No guarantee before 1.0; semantic versioning and a deprecation window from 1.0                    |
+| [changelog](changelog.md)                                                   | CHANGELOG.md in the binary; imp update prints the changes between two versions                    |
 | [version-pinning-self-delegation](version-pinning-self-delegation.md)       | `"version"` pin in imp.json, self-delegating binary                                               |
 | [config-discovery](config-discovery.md)                                     | JSONC config, imp.json/imp.jsonc, upward search, safe edits                                       |
 | [environments](environments.md)                                             | Named env files, `$env.` shell refs, one injected `env` global                                    |

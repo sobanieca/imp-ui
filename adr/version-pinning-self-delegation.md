@@ -35,7 +35,8 @@ launcher logic.
   `"version"` pin in the `imp.json` of the project. It finds that file by a walk up from the current
   directory, and it prefers the `imp.json` at the root of the git repository. So the command behaves
   the same way from any subdirectory. With no `imp.json`, imp still caches the download, and writes
-  no pin. `imp update <version>` pins a specific version. `imp update --check` only reports whether
+  no pin. After it moves the pin forward, it prints the changes in between, see `changelog.md`.
+  `imp update <version>` pins a specific version. `imp update --check` only reports whether
   a newer release exists. `imp --version` prints the version that the running binary carries.
 - **imp reports an available update.** On an interactive terminal, imp checks whether a newer
   release exists, at most once a day, and caches the answer in `~/.imp/update-check.json`. When one
