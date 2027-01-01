@@ -4,7 +4,7 @@ Each release, the newest first. `imp update` prints the entries between the old 
 one. `imp changelog <version>` prints the entries after a version. An entry that starts with
 **Breaking** needs a change in an app that uses the named part.
 
-## Unreleased
+## 0.1.28
 
 - `imp update` prints the changes between the old version and the new one, the breaking ones counted
   first. `imp changelog [version]` prints the changes after a version, or all of them.
