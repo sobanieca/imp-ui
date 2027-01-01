@@ -509,7 +509,7 @@ pub fn report_dead_code(root: &Path, config: &Config, config_name: &str) -> Resu
                 path: relative.clone(),
                 line: 1,
                 column: 1,
-                message: format!("nothing imports {relative} - no entry page, test, preview setting or public export reaches it; delete it, or {hint}"),
+                message: format!("nothing imports {relative} - no entry page, test, preview setting, service worker or public export reaches it; delete it, or {hint}"),
             });
             continue;
         }

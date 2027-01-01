@@ -126,7 +126,7 @@ imports of a dead file keep nothing alive. A file that does not parse stops all 
 that run, and imp prints a `note:` line.
 
 ```
-error[imp/unreachable-module]: nothing imports src/orphan.js - no entry page, test, preview setting or public export reaches it; delete it, or add it to "publicExports" in imp.json if it is used from outside the project
+error[imp/unreachable-module]: nothing imports src/orphan.js - no entry page, test, preview setting, service worker or public export reaches it; delete it, or add it to "publicExports" in imp.json if it is used from outside the project
  --> src/orphan.js:1:1
 
 error[imp/unused-export]: 'unusedHelper' is exported by src/lib.js but nothing imports it - delete it, or add it to "publicExports" in imp.json if it is used from outside the project

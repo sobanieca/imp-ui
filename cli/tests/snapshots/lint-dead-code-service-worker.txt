@@ -6,10 +6,10 @@ exit code: 1
 (empty)
 
 --- stderr ---
-error[imp/unreachable-module]: nothing imports src/offline.js - no entry page, test, preview setting or public export reaches it; delete it, or add it to "publicExports" in imp.json if it is used from outside the project
+error[imp/unreachable-module]: nothing imports src/offline.js - no entry page, test, preview setting, service worker or public export reaches it; delete it, or add it to "publicExports" in imp.json if it is used from outside the project
  --> src/offline.js:1:1
 
-error[imp/unreachable-module]: nothing imports src/sw.js - no entry page, test, preview setting or public export reaches it; delete it, or add it to "publicExports" in imp.json if it is used from outside the project
+error[imp/unreachable-module]: nothing imports src/sw.js - no entry page, test, preview setting, service worker or public export reaches it; delete it, or add it to "publicExports" in imp.json if it is used from outside the project
  --> src/sw.js:1:1
 
 Found 2 problems

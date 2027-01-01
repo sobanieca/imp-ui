@@ -738,7 +738,7 @@ This rule reports a module that no chain of imports reaches from a starting poin
 So it ships in no bundle, and it runs nowhere:
 
 ```
-error[imp/unreachable-module]: nothing imports src/orphan.js - no entry page, test, preview setting or public export reaches it; delete it, or add it to "publicExports" in imp.json if it is used from outside the project
+error[imp/unreachable-module]: nothing imports src/orphan.js - no entry page, test, preview setting, service worker or public export reaches it; delete it, or add it to "publicExports" in imp.json if it is used from outside the project
  --> src/orphan.js:1:1
 ```
 
