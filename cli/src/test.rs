@@ -195,7 +195,16 @@ pub fn collect_mocks(
     Ok(mocks)
 }
 
-fn bundle_test_file(file: &Path, root: &Path, dependencies: &[String]) -> Result<String> {
+/// The modules of a test file: the entry, and every chunk of its bundle. A file that starts a
+/// Web Worker has more than one chunk.
+struct TestCode {
+    entry: String,
+    chunks: HashMap<String, String>,
+}
+
+const BUNDLE_PATH: &str = "/@imp/bundle/";
+
+fn bundle_test_file(file: &Path, root: &Path, dependencies: &[String]) -> Result<TestCode> {
     let mocks = collect_mocks(file, root, dependencies)?;
     let mut options = Options::new(root).entry(file.to_string_lossy());
     options.dependencies = dependencies.to_vec();
@@ -203,7 +212,20 @@ fn bundle_test_file(file: &Path, root: &Path, dependencies: &[String]) -> Result
     options.mocks = mocks;
     options.assets = Assets::DataUrl;
     let bundled = bundle(options).map_err(|error| anyhow!("{error}"))?;
-    Ok(bundled.entry_code().to_string())
+    let entry = bundled
+        .chunks
+        .iter()
+        .find(|chunk| chunk.is_entry)
+        .map(|chunk| chunk.file_name.clone())
+        .ok_or_else(|| anyhow!("the bundle of the test file has no entry"))?;
+    Ok(TestCode {
+        entry,
+        chunks: bundled
+            .chunks
+            .into_iter()
+            .map(|chunk| (chunk.file_name, chunk.code))
+            .collect(),
+    })
 }
 
 struct Run {
@@ -352,7 +374,7 @@ struct Suite<'a> {
 struct FileRun<'a> {
     suite: &'a Suite<'a>,
     file: &'a Path,
-    code: String,
+    code: TestCode,
     level: Level<'a>,
     emit: Emit,
 }
@@ -392,6 +414,7 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
     };
     let run_config = json!({
         "mode": mode,
+        "entry": format!("{BUNDLE_PATH}{}", options.code.entry),
         "filter": suite.filter,
         "color": crate::colors::red("x") != "x",
         "unitTimeout": UNIT_TIMEOUT,
@@ -403,7 +426,7 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
         "clip": if clip { json!({ "format": video_format }) } else { Value::Null },
     });
     let handler_state = state.clone();
-    let code = Arc::new(options.code);
+    let chunks = options.code.chunks;
     let handler_endpoint = endpoint.clone();
     let root = suite.root.to_path_buf();
     let file = options.file.to_path_buf();
@@ -417,11 +440,17 @@ fn serve_runner(options: FileRun) -> Result<Runner> {
             ("GET", "/favicon.ico") => Response::empty(204),
             ("POST", "/@imp/alive") => Response::empty(204),
             ("GET", "/@imp/run.json") => Response::json(200, &run_config),
-            ("GET", "/@imp/test.js") => Response::new(
-                200,
-                "text/javascript; charset=utf-8",
-                code.as_bytes().to_vec(),
-            ),
+            ("GET", path) if path.starts_with(BUNDLE_PATH) => {
+                let name = crate::http_server::percent_decode(&path[BUNDLE_PATH.len()..]);
+                match chunks.get(&name) {
+                    Some(code) => Response::new(
+                        200,
+                        "text/javascript; charset=utf-8",
+                        code.as_bytes().to_vec(),
+                    ),
+                    None => Response::text(404, "not found"),
+                }
+            }
             ("GET", "/@imp/devtools") => {
                 let shared = handler_endpoint.lock().unwrap().clone();
                 let value = shared.and_then(|shared| {

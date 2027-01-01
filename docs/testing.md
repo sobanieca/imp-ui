@@ -88,6 +88,8 @@ test('adds numbers', () => {
 
 `test(name, fn, options?)` registers a test. The tests in a file run in order, one at a time.
 
+A file that registers no test fails, so an empty file never passes in silence.
+
 - `test.skip(name, fn)` registers a test and does not run it.
 - `test.only(name, fn)` makes imp run only the `only` tests in that file.
 - `options.timeout` is the time limit of one test, in milliseconds. A test that goes past it fails.
@@ -368,6 +370,9 @@ in through the `shadowRoot` of the host:
 const card = document.querySelector('my-app-card')
 card.shadowRoot.querySelector('button').click()
 ```
+
+Code that starts a Web Worker with `new Worker(new URL('./work.js', import.meta.url))` runs in a unit
+test too. imp bundles the worker beside the test file, and the worker answers as it does in your app.
 
 `document`, `window` and the rest of the DOM are globals. Use them directly, as in the browser. A
 unit test callback receives a context only when there is something that is _not_ global to hand

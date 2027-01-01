@@ -99,12 +99,17 @@ discovery.
 - **The model of execution is imp's own runner, in the page.** imp bundles each test file with its
   embedded bundler. That resolves `imp`, `imp/test`, a vendored dependency alias, and a relative
   import, with the same resolution as `imp build`. imp starts a small server on an ephemeral port
-  for the file, and opens the runner page of that server in Chrome. The runner page imports the bundle, runs the registry,
+  for the file, and opens the runner page of that server in Chrome. The server holds every chunk of
+  the bundle, because a Web Worker that the code starts is a chunk of its own, see
+  `production-bundling.md`. The runner page imports the entry chunk, runs the registry,
   and posts each result line back to the imp process, which prints it. The registration flows
   through a global registry, keyed by `Symbol.for`. So the bundled copy of `imp/test` and the
   runner share state, and they do not share a module identity. The runner sets
   `globalThis.__IMP_DEV__`, so the dev checks of the library run in a unit test as they do under
   `imp start`.
+- **A file that registers no test fails.** A pass must mean that a test ran. An empty file, or a
+  file whose calls of `test()` never run, exits with `1`. A test that `--filter` or `test.skip`
+  leaves out is registered, so a run where every test is skipped passes.
 - **A fuzzy match is an asymmetric placeholder.** `expect.any`, `expect.anything`,
   `expect.stringContaining`, `expect.stringMatching`, `expect.arrayContaining`,
   `expect.objectContaining` and `expect.closeTo` return a marker object. imp tags each one with a

@@ -47,6 +47,7 @@ test('adds numbers', () => {
 `test.skip` and `test.only`. The options are `timeout` in milliseconds, which defaults to 5s for a
 unit test and 30s for an e2e test, and `fakeTimers`, which works in a unit test only. The hooks
 `beforeAll`, `beforeEach`, `afterEach` and `afterAll` are scoped to the file, and imp awaits them.
+A file that registers no test fails.
 For a parameterized test, write a plain `for...of` loop around `test()`. There is no `each` helper.
 
 ## Assertions
@@ -141,6 +142,8 @@ attempts. See [http](http.md).
 Each file gets a fresh page in a browser context of its own, so storage and cookies start empty.
 `document`, `window`, the elements, the events and
 `localStorage` are the real globals. Tests in one file share the page, so reset it in `beforeEach`.
+A Web Worker that the code starts with `new Worker(new URL('./work.js', import.meta.url))` runs in
+a unit test too.
 
 Rules an agent gets wrong in a real page:
 

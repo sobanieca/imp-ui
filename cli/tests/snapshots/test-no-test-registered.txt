@@ -1,0 +1,12 @@
+$ imp test empty.test.js  (cwd: <tmp>)
+exit code: 1
+
+--- stdout ---
+empty.test.js
+  ✗ no test registered
+      the file never calls test() while it loads
+
+imp test: 0 passed, 1 failed (1 file, *ms)
+
+--- stderr ---
+(empty)

@@ -133,6 +133,13 @@ const createTestClock = (fakeTimers, environment) => {
 async function runRegistry(registry, { context, defaultTimeout, filter, onFailure, environment }) {
   const counts = { passed: 0, failed: 0, skipped: 0 }
 
+  if (!registry.tests.length) {
+    out(`  ${red('✗')} no test registered`)
+    out(red(indentMessage('the file never calls test() while it loads')))
+    counts.failed++
+    return counts
+  }
+
   const runHooks = async (hooks, hookContext = context) => {
     for (const hook of hooks) await runWithTimeout(hook, defaultTimeout, hookContext)
   }
@@ -220,7 +227,7 @@ async function runRegistry(registry, { context, defaultTimeout, filter, onFailur
   return counts
 }
 
-const importTests = () => import('/@imp/test.js')
+const importTests = () => import(encodeURI(run.entry))
 
 const keepRunnerPage = () => {
   navigation.addEventListener('navigate', (event) => {

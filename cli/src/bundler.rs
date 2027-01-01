@@ -137,6 +137,7 @@ impl Options {
 pub struct Chunk {
     pub file_name: String,
     pub code: String,
+    /// An entry that the caller asked for. The chunk of a Web Worker is not one.
     pub is_entry: bool,
     pub facade_module_id: Option<String>,
     pub imports: Vec<String>,
@@ -232,6 +233,8 @@ impl BundleError {
 
 #[derive(Default)]
 struct State {
+    /// The resolved id of each entry of the options. The module of a worker has an importer.
+    entries: BTreeSet<String>,
     inputs: BTreeSet<String>,
     legal: HashMap<String, Vec<String>>,
     errors: Vec<Problem>,
@@ -1036,12 +1039,18 @@ impl Plugin for ImpPlugin {
         args: &HookResolveIdArgs<'_>,
     ) -> HookResolveIdReturn {
         let resolved = self.resolve(ctx, args).await;
-        if let (Ok(Some(output)), Some(importer)) = (&resolved, args.importer) {
-            self.state.lock().unwrap().0.imports.insert((
-                importer.to_string(),
-                args.specifier.to_string(),
-                output.id.to_string(),
-            ));
+        if let Ok(Some(output)) = &resolved {
+            let id = output.id.to_string();
+            let state = &mut self.state.lock().unwrap().0;
+            match args.importer {
+                Some(importer) => {
+                    let specifier = args.specifier.to_string();
+                    state.imports.insert((importer.to_string(), specifier, id));
+                }
+                None => {
+                    state.entries.insert(id);
+                }
+            }
         }
         resolved
     }
@@ -1303,11 +1312,15 @@ pub fn bundle(options: Options) -> Result<Bundle, BundleError> {
                         }
                     }
                 }
+                let facade_module_id = chunk.facade_module_id.as_ref().map(|id| id.to_string());
                 bundle.chunks.push(Chunk {
                     file_name: chunk.filename.to_string(),
                     code: chunk.code.clone(),
-                    is_entry: chunk.is_entry,
-                    facade_module_id: chunk.facade_module_id.as_ref().map(|id| id.to_string()),
+                    is_entry: chunk.is_entry
+                        && facade_module_id
+                            .as_ref()
+                            .is_some_and(|id| state.entries.contains(id)),
+                    facade_module_id,
                     imports: chunk.imports.iter().map(ArcStr::to_string).collect(),
                     dynamic_imports: chunk
                         .dynamic_imports

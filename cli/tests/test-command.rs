@@ -256,3 +256,54 @@ fn mock_module_mocks_a_module_with_a_string_export_name() {
         format!("imp test failed:\n{}\n{}", result.stdout, result.stderr),
     );
 }
+
+/// The bundler sorts the chunks by name, so each name of a test file puts it on another side of the
+/// chunk of the worker, `m-worker.js`.
+#[test]
+fn a_test_file_runs_with_the_worker_that_its_code_starts() {
+    if !has_browser() {
+        return;
+    }
+    let dir = TempDir::new();
+    write(
+        &dir.join("double.js"),
+        "export const double = (n) => n * 2\n",
+    );
+    write(
+        &dir.join("m-worker.js"),
+        "import { double } from './double.js'\n\nself.onmessage = (event) => self.postMessage(double(event.data) + 1)\nexport const ofTheWorker = 1\n",
+    );
+    write(
+        &dir.join("page.js"),
+        "export const ask = (n) => {\n  const worker = new Worker(new URL('./m-worker.js', import.meta.url), { type: 'module' })\n  return new Promise((resolve) => {\n    worker.onmessage = (event) => resolve(event.data)\n    worker.postMessage(n)\n  })\n}\n",
+    );
+    let uses_worker = "import { expect, test } from 'imp/test'\nimport { double } from './double.js'\nimport { ask } from './page.js'\n\ntest('the worker answers', async () => {\n  expect(await ask(double(1))).toEqual(5)\n})\n";
+    for name in ["a.test.js", "z.test.js", "z 100% \u{17c}.test.js"] {
+        write(&dir.join(name), uses_worker);
+    }
+    write(
+        &dir.join("mock.test.js"),
+        "import { expect, mockModule, test } from 'imp/test'\nimport { ask } from './page.js'\n\nmockModule('./page.js', () => ({ ask: () => 'mocked' }))\n\ntest('the module that starts a worker is mocked', () => {\n  expect(ask()).toEqual('mocked')\n})\n",
+    );
+    let result = run_imp(&["test", "--unit"], &dir.path);
+    check(
+        result.code == 0 && result.stdout.contains("4 passed"),
+        format!("imp test failed:\n{}\n{}", result.stdout, result.stderr),
+    );
+}
+
+#[test]
+fn a_file_that_registers_no_test_fails() {
+    if !has_browser() {
+        return;
+    }
+    let dir = TempDir::new();
+    write(&dir.join("empty.test.js"), "export const nothing = 1\n");
+    assert_snapshot(
+        "test-no-test-registered",
+        &transcript(
+            "imp test empty.test.js  (cwd: <tmp>)",
+            &run_imp(&["test", "empty.test.js"], &dir.path),
+        ),
+    );
+}
